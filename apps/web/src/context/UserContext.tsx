@@ -137,6 +137,60 @@ export interface OnboardingData {
   licenseNumber?: string;
 }
 
+/**
+ * Onboarding completion is client-only: the Prisma User has no such column, so
+ * every server response (/api/auth/login, /api/users/me) comes back without it.
+ * We therefore persist the decision per-user-id in localStorage — keyed by id so
+ * it survives logins, page reloads, and server responses that omit the field.
+ */
+type OnboardingFlag = 'done' | 'dismissed';
+
+const ONBOARDING_STORAGE_PREFIX = 'ns:onboarding';
+
+function onboardingKey(userId?: string | null): string | null {
+  return userId ? `${ONBOARDING_STORAGE_PREFIX}:${userId}` : null;
+}
+
+function readOnboardingFlag(userId?: string | null): OnboardingFlag | null {
+  if (typeof window === 'undefined') return null;
+  const key = onboardingKey(userId);
+  if (!key) return null;
+  const value = window.localStorage.getItem(key);
+  return value === 'done' || value === 'dismissed' ? value : null;
+}
+
+function writeOnboardingFlag(userId: string | null | undefined, flag: OnboardingFlag | null) {
+  if (typeof window === 'undefined') return;
+  const key = onboardingKey(userId);
+  if (!key) return;
+  if (flag) window.localStorage.setItem(key, flag);
+  else window.localStorage.removeItem(key);
+}
+
+/**
+ * Normalizes a user object coming from any source (localStorage, auth API, or
+ * an API response that simply does not know about client-only fields).
+ */
+export function normalizeUser(raw: unknown): User | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  const flag = readOnboardingFlag(candidate.id as string | undefined);
+  return {
+    ...candidate,
+    isEmailVerified:
+      (candidate.isEmailVerified as boolean | undefined) ??
+      (candidate.isVerified as boolean | undefined) ??
+      false,
+    hasCompletedOnboarding:
+      candidate.hasCompletedOnboarding === true || flag === 'done',
+  } as unknown as User;
+}
+
+/** Persists the "user chose to close the onboarding modal" decision. */
+export function dismissOnboardingFor(userId: string | null | undefined) {
+  writeOnboardingFlag(userId, 'dismissed');
+}
+
 export const ROLE_ABBREVIATIONS: Record<UserRole, string> = {
   LICENSED_NURSE: 'RN',
   NURSE_STUDENT: 'STN',
@@ -570,7 +624,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback(async (data: OnboardingData) => {
     if (!user) return;
-    
+
+    // Persist first: the server cannot remember this decision for us.
+    writeOnboardingFlag(user.id, 'done');
+
     updateUser({
       profile: {
         dateOfBirth: data.dateOfBirth,
@@ -618,18 +675,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
     
     if (savedUser) {
       try {
-        const parsedUser = JSON.parse(savedUser);
-        // Backward-compat: map legacy isVerified → isEmailVerified
-        const normalizedUser: User = {
-          ...parsedUser,
-          isEmailVerified: parsedUser.isEmailVerified ?? parsedUser.isVerified ?? false,
-          hasCompletedOnboarding: parsedUser.hasCompletedOnboarding ?? false,
-        } as User;
+        const normalizedUser = normalizeUser(JSON.parse(savedUser));
+        if (!normalizedUser) return;
+
         setUser(normalizedUser);
-        
+
+        const flag = readOnboardingFlag(normalizedUser.id);
         if (!normalizedUser.isEmailVerified && normalizedUser.hasCompletedOnboarding) {
           setShowVerifyEmailModal(true);
-        } else if (!normalizedUser.hasCompletedOnboarding) {
+        } else if (!normalizedUser.hasCompletedOnboarding && flag !== 'dismissed') {
           setShowOnboardingModal(true);
         }
       } catch (e) {
@@ -689,7 +743,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
       
       if (userRes?.ok) {
         const data = await userRes.json();
-        setUser(data);
+        // The API response is a Prisma user: it does not carry client-only
+        // fields. Merge instead of clobbering, or hasCompletedOnboarding /
+        // isEmailVerified silently become undefined and the modals re-open.
+        setUser((prev) => {
+          const merged = normalizeUser({ ...(prev ?? {}), ...data });
+          if (!merged) return prev;
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('user', JSON.stringify(merged));
+          }
+          return merged;
+        });
       }
     } catch (error) {
       console.error('Failed to refresh user data:', error);

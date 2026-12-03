@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, Sparkles, Mail, Shield, ArrowRight, CheckCircle, 
 import NurseSphereLogo from '@/components/NurseSphereLogo';
 import { Button } from '@/components/ui';
 import { Input } from '@/components/ui';
+import { normalizeUser } from '@/context/UserContext';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -43,7 +44,10 @@ export default function LoginPage() {
       }
 
       localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      // The auth API has no onboarding column, so it always answers with
+      // hasCompletedOnboarding: false. Restore the per-user flag from storage
+      // so a returning user is not asked to onboard again on every login.
+      localStorage.setItem('user', JSON.stringify(normalizeUser(data.user) ?? data.user));
 
       // If email not verified, redirect to verification page
       if (data.requiresVerification || !data.user.isVerified) {

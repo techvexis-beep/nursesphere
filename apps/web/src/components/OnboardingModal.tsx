@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Calendar, Globe, User, Briefcase, Award, Shield, Check } from 'lucide-react';
-import { useUser, OnboardingData, UserRole, Gender } from '@/context/UserContext';
+import { useUser, OnboardingData, UserRole, Gender, dismissOnboardingFor } from '@/context/UserContext';
 
 const COUNTRIES = [
   'Nigeria', 'Philippines', 'India', 'USA', 'UK', 'Canada', 'Australia', 
@@ -28,10 +28,21 @@ interface OnboardingModalProps {
 }
 
 export default function OnboardingModal({ onComplete }: OnboardingModalProps) {
-  const { user, completeOnboarding, setShowOnboardingModal } = useUser();
+  const {
+    user,
+    completeOnboarding,
+    showOnboardingModal,
+    setShowOnboardingModal,
+  } = useUser();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
+  /** Closing must both hide the modal and be remembered, or it re-opens on every navigation. */
+  const handleDismiss = () => {
+    if (user && !user.hasCompletedOnboarding) dismissOnboardingFor(user.id);
+    setShowOnboardingModal(false);
+  };
+
   const [formData, setFormData] = useState<OnboardingData>({
     dateOfBirth: '',
     country: '',
@@ -80,7 +91,7 @@ export default function OnboardingModal({ onComplete }: OnboardingModalProps) {
     }
   };
 
-  if (!user || user.hasCompletedOnboarding) return null;
+  if (!user || !showOnboardingModal || user.hasCompletedOnboarding) return null;
 
   return (
     <motion.div
@@ -97,7 +108,7 @@ export default function OnboardingModal({ onComplete }: OnboardingModalProps) {
       >
         <div className="relative p-6 border-b border-slate-700/50">
           <button
-            onClick={() => setShowOnboardingModal(false)}
+            onClick={handleDismiss}
             className="absolute top-4 right-4 p-2 rounded-lg hover:bg-slate-700/50 text-slate-400 hover:text-white transition-all"
           >
             <X size={20} />

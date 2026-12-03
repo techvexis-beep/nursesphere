@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, ChevronRight, Shield, GraduationCap, Plane, Build
 import NurseSphereLogo from '@/components/NurseSphereLogo';
 import { Button } from '@/components/ui';
 import { Input } from '@/components/ui';
+import { normalizeUser } from '@/context/UserContext';
 
 const roles = [
   { value: 'NURSE_STUDENT', label: 'Nursing Student', icon: GraduationCap, description: 'Currently enrolled in a nursing program', color: 'bg-blue-50' },
@@ -76,7 +77,9 @@ export default function RegisterPage() {
       }
 
       localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      // See login/page.tsx: auth responses omit client-only flags, so restore
+      // the per-user onboarding state before the dashboard reads this record.
+      localStorage.setItem('user', JSON.stringify(normalizeUser(data.user) ?? data.user));
       router.push('/verify-email?email=' + encodeURIComponent(formData.email));
     } catch {
       setError('Network error. Please check your connection and try again.');
