@@ -1,0 +1,1 @@
+UPDATE "User" SET firstName = 'KOPKAM', lastName = 'WISDOM' WHERE email = 'dkopkam@gmail.com';
