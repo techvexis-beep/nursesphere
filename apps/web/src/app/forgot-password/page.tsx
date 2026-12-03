@@ -54,10 +54,10 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 flex">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 flex">
       <div className="flex-1 flex items-center justify-center p-8 lg:p-0">
         <div className="w-full max-w-md">
-          <div className="bg-white/80 backdrop-blur-md rounded-3xl shadow-2xl border border-white/50 p-8 sm:p-12">
+          <div className="bg-white/80 dark:bg-slate-900/85 backdrop-blur-md rounded-3xl shadow-2xl border border-white/50 dark:border-slate-700/60 p-8 sm:p-12">
             <div className="text-center mb-8">
               <Link href="/" className="flex items-center gap-2 justify-center mb-6">
                 <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/30">
