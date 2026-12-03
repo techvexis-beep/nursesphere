@@ -3,7 +3,11 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'nursesphere-jwt-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required');
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,9 +22,24 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.findUnique({ where: { email } });
 
-    if (!user || !user.isActive) {
+    if (!user) {
       return NextResponse.json(
         { message: 'Invalid email or password' },
+        { status: 401 }
+      );
+    }
+
+    // Check if account is locked
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      return NextResponse.json(
+        { message: 'Account is temporarily locked due to multiple failed login attempts. Please try again later.' },
+        { status: 423 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        { message: 'Account is deactivated. Please contact support.' },
         { status: 401 }
       );
     }
@@ -28,15 +47,34 @@ export async function POST(request: NextRequest) {
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
+      // Increment login attempts
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          loginAttempts: { increment: 1 },
+          lockedUntil: user.loginAttempts + 1 >= 5
+            ? new Date(Date.now() + 30 * 60 * 1000) // Lock for 30 minutes
+            : user.lockedUntil,
+        },
+      });
       return NextResponse.json(
         { message: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
+    // Reset login attempts on successful login
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        loginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+
     const token = jwt.sign(
       { sub: user.id, email: user.email },
-      JWT_SECRET,
+      JWT_SECRET!,
       { expiresIn: '7d' }
     );
 
@@ -49,8 +87,10 @@ export async function POST(request: NextRequest) {
         lastName: user.lastName,
         role: user.role,
         avatar: user.avatar,
+        isVerified: user.isVerified,
       },
       token,
+      requiresVerification: !user.isVerified,
     });
   } catch (error: any) {
     console.error('Login error:', error);

@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import nodemailer from 'nodemailer';
-import { createHash } from 'crypto';
-
-function hashEmail(email: string): string {
-  return createHash('sha256').update(email.toLowerCase()).digest('hex');
-}
 
 function generateVerificationCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
-
-const verificationStore = new Map<string, { code: string; expiresAt: number }>();
 
 function getEmailConfig() {
   return {
@@ -19,7 +13,7 @@ function getEmailConfig() {
     secure: process.env.SMTP_SECURE === 'true',
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from: process.env.SMTP_FROM || 'NurseSphere <noreply@nursphere.com>',
+    from: process.env.SMTP_FROM || 'NurseSphere <noreply@nursesphere.com>',
   };
 }
 
@@ -43,24 +37,45 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const code = generateVerificationCode();
-    const hashedEmail = hashEmail(email);
+    const user = await prisma.user.findUnique({ where: { email } });
 
-    verificationStore.set(hashedEmail, {
-      code,
-      expiresAt: Date.now() + 15 * 60 * 1000,
+    if (!user) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    if (user.isVerified) {
+      return NextResponse.json(
+        { error: 'Email is already verified' },
+        { status: 400 }
+      );
+    }
+
+    const code = generateVerificationCode();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        verificationCode: code,
+        verificationCodeExpires: expiresAt,
+      },
     });
 
     const config = getEmailConfig();
-    
+
+    // If no SMTP config, return code in response for development
     if (!config.user || !config.pass || config.user === 'your-email@gmail.com') {
-      console.log('EMAIL (Demo Mode - No SMTP Config)');
+      console.log('EMAIL (Dev Mode - No SMTP Config)');
       console.log('To:', email);
       console.log('Code:', code);
-      
+
       return NextResponse.json({
         success: true,
-        message: 'Verification code generated (demo mode)',
+        message: 'Verification code generated',
+        code: process.env.NODE_ENV === 'development' ? code : undefined,
       });
     }
 
@@ -137,11 +152,12 @@ export async function POST(request: NextRequest) {
 
     } catch (smtpError: any) {
       console.error('SMTP Error:', smtpError.message);
-      
+
       return NextResponse.json({
         success: true,
         message: 'Verification code generated',
         warning: 'Email service unavailable',
+        code: process.env.NODE_ENV === 'development' ? code : undefined,
       });
     }
 

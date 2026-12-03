@@ -30,3 +30,33 @@ export class LoginDto {
   @IsString()
   password: string;
 }
+
+export class SendVerificationDto {
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  name: string;
+}
+
+export class VerifyEmailDto {
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  code: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail()
+  email: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  token: string;
+
+  @IsString()
+  @MinLength(8)
+  password: string;
+}

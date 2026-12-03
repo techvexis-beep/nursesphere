@@ -1,11 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash } from 'crypto';
-
-function hashEmail(email: string): string {
-  return createHash('sha256').update(email.toLowerCase()).digest('hex');
-}
-
-const verificationStore = new Map<string, { code: string; expiresAt: number }>();
+import { prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,32 +20,53 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const hashedEmail = hashEmail(email);
-    const stored = verificationStore.get(hashedEmail);
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
 
-    if (!stored) {
+    if (!user) {
       return NextResponse.json(
-        { error: 'Verification code not found. Please request a new code.' },
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    if (user.isVerified) {
+      return NextResponse.json({
+        success: true,
+        message: 'Email is already verified',
+      });
+    }
+
+    if (!user.verificationCode || !user.verificationCodeExpires) {
+      return NextResponse.json(
+        { error: 'No verification code found. Please request a new code.' },
         { status: 400 }
       );
     }
 
-    if (stored.code !== code) {
+    if (user.verificationCode !== code) {
       return NextResponse.json(
         { error: 'Invalid verification code' },
         { status: 400 }
       );
     }
 
-    if (Date.now() > stored.expiresAt) {
-      verificationStore.delete(hashedEmail);
+    if (new Date() > user.verificationCodeExpires) {
       return NextResponse.json(
         { error: 'Verification code has expired. Please request a new one.' },
         { status: 400 }
       );
     }
 
-    verificationStore.delete(hashedEmail);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        isVerified: true,
+        verificationCode: null,
+        verificationCodeExpires: null,
+      },
+    });
 
     return NextResponse.json({
       success: true,

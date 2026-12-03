@@ -3,7 +3,15 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'nursesphere-jwt-secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required');
+}
+
+function generateVerificationCode(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,6 +53,10 @@ export async function POST(request: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // Generate verification code
+    const verificationCode = generateVerificationCode();
+    const verificationCodeExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
     const user = await prisma.user.create({
       data: {
         email,
@@ -53,12 +65,15 @@ export async function POST(request: NextRequest) {
         lastName,
         phone: phone || null,
         role: userRole,
+        isVerified: false,
+        verificationCode,
+        verificationCodeExpires,
       },
     });
 
     const token = jwt.sign(
       { sub: user.id, email: user.email },
-      JWT_SECRET,
+      JWT_SECRET!,
       { expiresIn: '7d' }
     );
 
@@ -69,8 +84,10 @@ export async function POST(request: NextRequest) {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
+        isVerified: user.isVerified,
       },
       token,
+      requiresVerification: true,
     });
   } catch (error: any) {
     console.error('Register error:', error);

@@ -75,7 +75,7 @@ export default function RegisterPage() {
 
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
-      router.push('/login?registered=true');
+      router.push('/verify-email?email=' + encodeURIComponent(formData.email));
     } catch (err) {
       setError('Network error. Please check your connection and try again.');
     } finally {
