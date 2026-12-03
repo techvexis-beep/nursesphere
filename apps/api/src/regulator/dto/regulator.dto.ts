@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, IsArray, IsNumber, IsEnum, IsDateString, Min, Max } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsArray, IsNumber, IsEnum, IsDateString, MinLength, MaxLength } from 'class-validator';
 
 export class CreateRegulatorDto {
   @IsString()
@@ -279,6 +279,20 @@ export class UpdateFAQDto {
   @IsBoolean()
   @IsOptional()
   isPublished?: boolean;
+}
+
+export class CreateRegulatorQuestionDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  question: string;
+}
+
+export class AnswerRegulatorQuestionDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(5000)
+  answer: string;
 }
 
 export class RegulatorQueryDto {

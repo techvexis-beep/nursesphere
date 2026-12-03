@@ -2,6 +2,9 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRegulatorDto, UpdateRegulatorDto, VerifyRegulatorDto, CreatePathwayDto, UpdatePathwayDto, CreateAnnouncementDto, UpdateAnnouncementDto, CreateFAQDto, UpdateFAQDto } from './dto/regulator.dto';
 
+const QUESTION_MAX_LENGTH = 2000;
+const ANSWER_MAX_LENGTH = 5000;
+
 @Injectable()
 export class RegulatorService {
   constructor(private prisma: PrismaService) {}
@@ -35,6 +38,120 @@ export class RegulatorService {
 
   async assertCanViewRegulator(id: string, userId: string) {
     await this.assertRegulatorMembership(id, userId);
+  }
+
+  async getMyRegulators(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (user?.role === 'ADMIN') {
+      return this.prisma.regulator.findMany({
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, country: true, region: true, isVerified: true },
+      });
+    }
+
+    const memberships = await this.prisma.regulatorUser.findMany({
+      where: { userId },
+      include: {
+        regulator: { select: { id: true, name: true, country: true, region: true, isVerified: true } },
+      },
+      orderBy: { regulator: { name: 'asc' } },
+    });
+    return memberships.map(({ role, regulator }) => ({ ...regulator, membershipRole: role }));
+  }
+
+  async getDashboard(regulatorId: string, userId: string) {
+    await this.assertCanViewRegulator(regulatorId, userId);
+    const since = new Date();
+    since.setDate(since.getDate() - 30);
+
+    const [regulator, trackedNurses, newTrackers, pendingQuestions, publishedAnnouncements, activePathways, publishedFAQs, analytics, questions, announcements, pathways, faqs] = await Promise.all([
+      this.prisma.regulator.findUnique({ where: { id: regulatorId }, select: { id: true, name: true, slug: true, country: true, region: true, isVerified: true } }),
+      this.prisma.userRegulatorTracking.count({ where: { regulatorId, isActive: true } }),
+      this.prisma.userRegulatorTracking.count({ where: { regulatorId, isActive: true, createdAt: { gte: since } } }),
+      this.prisma.regulatorQuestion.count({ where: { regulatorId, status: 'PENDING' } }),
+      this.prisma.regulatorAnnouncement.count({ where: { regulatorId, isPublished: true } }),
+      this.prisma.licensingPathway.count({ where: { regulatorId, isActive: true } }),
+      this.prisma.regulatorFAQ.count({ where: { regulatorId, isPublished: true } }),
+      this.prisma.regulatorAnalytics.findMany({ where: { regulatorId, date: { gte: since } }, orderBy: { date: 'asc' }, take: 30, select: { date: true, activeNurses: true, profileViews: true, pathwayViews: true, faqViews: true } }),
+      this.prisma.regulatorQuestion.findMany({ where: { regulatorId, status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: 5, select: { id: true, question: true, createdAt: true } }),
+      this.prisma.regulatorAnnouncement.findMany({ where: { regulatorId }, orderBy: { updatedAt: 'desc' }, take: 3, select: { id: true, title: true, isPublished: true, updatedAt: true } }),
+      this.prisma.licensingPathway.findMany({ where: { regulatorId }, orderBy: { updatedAt: 'desc' }, take: 3, select: { id: true, title: true, isActive: true, updatedAt: true } }),
+      this.prisma.regulatorFAQ.findMany({ where: { regulatorId }, orderBy: { updatedAt: 'desc' }, take: 3, select: { id: true, question: true, isPublished: true, updatedAt: true } }),
+    ]);
+
+    if (!regulator) throw new NotFoundException('Regulator not found');
+    const activity = [
+      ...announcements.map((item) => ({ id: item.id, type: 'announcement', title: item.title, isPublished: item.isPublished, updatedAt: item.updatedAt })),
+      ...pathways.map((item) => ({ id: item.id, type: 'pathway', title: item.title, isPublished: item.isActive, updatedAt: item.updatedAt })),
+      ...faqs.map((item) => ({ id: item.id, type: 'faq', title: item.question, isPublished: item.isPublished, updatedAt: item.updatedAt })),
+    ].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 6);
+
+    return {
+      regulator,
+      stats: { trackedNurses, newTrackers, pendingQuestions, publishedAnnouncements, activePathways, publishedFAQs },
+      analytics,
+      questions,
+      activity,
+    };
+  }
+
+  async getRegulatorQuestions(regulatorId: string, userId: string, status?: string) {
+    await this.assertCanViewRegulator(regulatorId, userId);
+    return this.prisma.regulatorQuestion.findMany({
+      where: { regulatorId, ...(status ? { status } : {}) },
+      orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+      take: 100,
+      select: { id: true, question: true, answer: true, status: true, createdAt: true, answeredAt: true },
+    });
+  }
+
+  async getMyRegulatorQuestions(regulatorId: string, userId: string) {
+    return this.prisma.regulatorQuestion.findMany({
+      where: { regulatorId, userId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: { id: true, question: true, answer: true, status: true, createdAt: true, answeredAt: true },
+    });
+  }
+
+  async submitRegulatorQuestion(regulatorId: string, userId: string, question: string) {
+    const normalized = question?.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (!normalized || normalized.length > QUESTION_MAX_LENGTH) {
+      throw new BadRequestException(`Question must be between 1 and ${QUESTION_MAX_LENGTH} characters`);
+    }
+    const regulator = await this.prisma.regulator.findUnique({ where: { id: regulatorId }, select: { id: true } });
+    if (!regulator) throw new NotFoundException('Regulator not found');
+    return this.prisma.regulatorQuestion.create({
+      data: { regulatorId, userId, question: normalized },
+      select: { id: true, question: true, status: true, createdAt: true },
+    });
+  }
+
+  async answerRegulatorQuestion(regulatorId: string, questionId: string, userId: string, answer: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
+    const normalized = answer?.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (!normalized || normalized.length > ANSWER_MAX_LENGTH) {
+      throw new BadRequestException(`Answer must be between 1 and ${ANSWER_MAX_LENGTH} characters`);
+    }
+    const question = await this.prisma.regulatorQuestion.findFirst({ where: { id: questionId, regulatorId } });
+    if (!question) throw new NotFoundException('Question not found');
+    return this.prisma.$transaction(async (transaction) => {
+      const answered = await transaction.regulatorQuestion.update({
+        where: { id: questionId },
+        data: { answer: normalized, status: 'ANSWERED', answeredAt: new Date() },
+        select: { id: true, question: true, answer: true, status: true, createdAt: true, answeredAt: true },
+      });
+      await transaction.auditLog.create({
+        data: {
+          userId,
+          action: 'REGULATOR_QUESTION_ANSWERED',
+          entity: 'RegulatorQuestion',
+          entityId: questionId,
+          details: JSON.stringify({ regulatorId }),
+        },
+      });
+      return answered;
+    });
   }
 
   private async assertPlatformAdmin(role: string) {

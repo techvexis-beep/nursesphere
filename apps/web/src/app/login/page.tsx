@@ -53,7 +53,7 @@ export default function LoginPage() {
       if (data.requiresVerification || !data.user.isVerified) {
         router.push('/verify-email?email=' + encodeURIComponent(email));
       } else {
-        router.push('/dashboard');
+        router.push(getSafeReturnPath(window.location.search));
       }
     } catch {
       setError('Network error. Please check your connection and try again.');
@@ -226,4 +226,18 @@ export default function LoginPage() {
       </div>
     </div>
   );
+}
+
+function getSafeReturnPath(search: string) {
+  const parameters = new URLSearchParams(search);
+  const candidate = parameters.get('callbackUrl') ?? parameters.get('next');
+  if (!candidate) return '/dashboard';
+
+  try {
+    const destination = new URL(candidate, window.location.origin);
+    if (destination.origin !== window.location.origin) return '/dashboard';
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return '/dashboard';
+  }
 }

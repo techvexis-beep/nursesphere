@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { RegulatorService } from './regulator.service';
-import { CreateRegulatorDto, UpdateRegulatorDto, VerifyRegulatorDto, CreatePathwayDto, UpdatePathwayDto, CreateAnnouncementDto, UpdateAnnouncementDto, CreateFAQDto, UpdateFAQDto, RegulatorQueryDto } from './dto/regulator.dto';
+import { CreateRegulatorDto, UpdateRegulatorDto, VerifyRegulatorDto, CreatePathwayDto, UpdatePathwayDto, CreateAnnouncementDto, UpdateAnnouncementDto, CreateFAQDto, UpdateFAQDto, CreateRegulatorQuestionDto, AnswerRegulatorQuestionDto, RegulatorQueryDto } from './dto/regulator.dto';
 import { AuthGuard } from '@nestjs/passport';
 
 type AuthenticatedRequest = { user: { id: string; role: string } };
@@ -36,7 +36,57 @@ export class RegulatorController {
     return this.regulatorService.findPathwayCountries();
   }
 
-  // Protected endpoints (would need auth in production)
+  // Authenticated regulator workspace
+  @Get('mine')
+  @UseGuards(AuthGuard('jwt'))
+  async findMine(@Req() request: AuthenticatedRequest) {
+    return this.regulatorService.getMyRegulators(request.user.id);
+  }
+
+  @Get(':id/dashboard')
+  @UseGuards(AuthGuard('jwt'))
+  async getDashboard(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.getDashboard(id, request.user.id);
+  }
+
+  @Get(':id/my-questions')
+  @UseGuards(AuthGuard('jwt'))
+  async getMyQuestions(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.getMyRegulatorQuestions(id, request.user.id);
+  }
+
+  @Get(':id/questions')
+  @UseGuards(AuthGuard('jwt'))
+  async getQuestions(
+    @Param('id') id: string,
+    @Query('status') status: string | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.regulatorService.getRegulatorQuestions(id, request.user.id, status);
+  }
+
+  @Post(':id/questions')
+  @UseGuards(AuthGuard('jwt'))
+  async submitQuestion(
+    @Param('id') id: string,
+    @Body() dto: CreateRegulatorQuestionDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.regulatorService.submitRegulatorQuestion(id, request.user.id, dto.question);
+  }
+
+  @Put(':id/questions/:questionId/answer')
+  @UseGuards(AuthGuard('jwt'))
+  async answerQuestion(
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+    @Body() dto: AnswerRegulatorQuestionDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.regulatorService.answerRegulatorQuestion(id, questionId, request.user.id, dto.answer);
+  }
+
+  // Protected endpoints
   @Post()
   @UseGuards(AuthGuard('jwt'))
   async create(@Body() dto: CreateRegulatorDto, @Req() request: AuthenticatedRequest) {

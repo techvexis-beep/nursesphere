@@ -97,6 +97,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [windowWidth, setWindowWidth] = useState(1200);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const hasRegulatorPortal = user?.role === 'REGULATORY_BODY' || user?.role === 'ADMIN';
+  const visibleNavItems = hasRegulatorPortal
+    ? [...navItems.slice(0, 11), { href: '/regulator-dashboard', label: 'Regulator portal', icon: <Shield className="w-4 h-4" /> }, ...navItems.slice(11)]
+    : navItems;
 
   interface SearchResult {
     href: string;
@@ -107,7 +111,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const searchResults: SearchResult[] = searchQuery.trim()
     ? (() => {
-        const navMatches = navItems.filter(item =>
+        const navMatches = visibleNavItems.filter(item =>
           item.label.toLowerCase().includes(searchQuery.toLowerCase())
         );
         const contentMatches = searchPages(searchQuery);
@@ -117,7 +121,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           if (merged.has(item.href)) {
             merged.get(item.href)!.description = item.description;
           } else {
-            const navIcon = navItems.find(n => n.href === item.href)?.icon;
+            const navIcon = visibleNavItems.find(n => n.href === item.href)?.icon;
             merged.set(item.href, { href: item.href, label: item.label, description: item.description, icon: navIcon ?? null as unknown as React.ReactNode });
           }
         });
@@ -164,7 +168,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {/* Nav Items */}
             <nav className="flex-1 overflow-y-auto py-3 px-2">
               <div className="space-y-0.5">
-                {navItems.map((item) => {
+                {visibleNavItems.map((item) => {
                   const isActive = pathname === item.href;
                   return (
                     <Link
@@ -292,7 +296,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
                 <nav className="flex-1 overflow-y-auto py-3 px-2">
                   <div className="space-y-0.5">
-                    {navItems.map((item) => {
+                    {visibleNavItems.map((item) => {
                       const isActive = pathname === item.href;
                       return (
                         <Link

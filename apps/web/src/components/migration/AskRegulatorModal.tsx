@@ -1,14 +1,26 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import useSWR from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@/context/UserContext';
+import { API_BASE_URL } from '@/lib/api-config';
+import { regulatorApi } from '@/lib/regulator-api';
 
 interface FAQ {
   id: string;
   question: string;
   answer: string;
   upvotes: number;
+}
+
+interface RegulatorQuestionThread {
+  id: string;
+  question: string;
+  answer: string | null;
+  status: string;
+  createdAt: string;
+  answeredAt: string | null;
 }
 
 interface AskRegulatorModalProps {
@@ -30,57 +42,36 @@ export function AskRegulatorModal({
   const [question, setQuestion] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [faqs, setFaqs] = useState<FAQ[]>([]);
-  const [loadingFaqs, setLoadingFaqs] = useState(true);
-
-  const fetchFAQs = useCallback(async () => {
-    setLoadingFaqs(true);
-    try {
-      const res = await fetch(`/api/regulators?regulatorId=${regulatorId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setFaqs(data.faqs || []);
-      }
-    } catch (error) {
-      console.error('Failed to fetch FAQs:', error);
-    } finally {
-      setLoadingFaqs(false);
-    }
-  }, [regulatorId]);
-
-  useEffect(() => {
-    if (isOpen) {
-      fetchFAQs();
-    }
-  }, [isOpen, fetchFAQs]);
+  const [submitError, setSubmitError] = useState('');
+  const { data: faqs = [], isLoading: loadingFaqs, error: faqError } = useSWR<FAQ[], Error>(
+    isOpen ? `regulator-faqs:${regulatorId}` : null,
+    async () => {
+      const response = await fetch(`${API_BASE_URL}/api/regulators/${encodeURIComponent(regulatorId)}/faqs`);
+      if (!response.ok) throw new Error('Frequently asked questions could not be loaded.');
+      const data = await response.json();
+      return Array.isArray(data) ? data : [];
+    },
+  );
+  const { data: myQuestions = [], error: questionHistoryError } = useSWR<RegulatorQuestionThread[], Error>(
+    isOpen && token ? ['regulator-my-questions', token, regulatorId] : null,
+    ([, authToken, id]: [string, string, string]) => regulatorApi.getMyQuestions(authToken, id),
+  );
 
   const handleSubmit = async () => {
-    if (!question.trim() || !token) return;
-    
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/migration/question', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          regulatorId,
-          question: question.trim(),
-        }),
-      });
+    if (!question.trim() || question.trim().length > 2000 || !token) return;
 
-      if (res.ok) {
-        setSubmitted(true);
-        setQuestion('');
-        setTimeout(() => {
-          setSubmitted(false);
-          onClose();
-        }, 2000);
-      }
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      await regulatorApi.submitQuestion(token, regulatorId, question.trim());
+      setSubmitted(true);
+      setQuestion('');
+      window.setTimeout(() => {
+        setSubmitted(false);
+        onClose();
+      }, 2000);
     } catch (error) {
-      console.error('Failed to submit question:', error);
+      setSubmitError(error instanceof Error ? error.message : 'Your question could not be sent. Try again.');
     } finally {
       setSubmitting(false);
     }
@@ -104,6 +95,9 @@ export function AskRegulatorModal({
             }}
           />
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ask-regulator-title"
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -134,7 +128,7 @@ export function AskRegulatorModal({
               borderBottom: '1px solid rgba(255,255,255,0.08)',
             }}>
               <div>
-                <h2 style={{ 
+                <h2 id="ask-regulator-title" style={{
                   fontSize: '20px', 
                   fontWeight: 700, 
                   color: 'white', 
@@ -151,6 +145,8 @@ export function AskRegulatorModal({
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Close regulator questions"
                 onClick={onClose}
                 style={{
                   width: '32px',
@@ -249,6 +245,8 @@ export function AskRegulatorModal({
                         }
                       `}</style>
                     </div>
+                  ) : faqError ? (
+                    <p role="status" style={{ fontSize: '13px', color: 'rgba(255,255,255,0.65)', marginBottom: '20px' }}>{faqError.message}</p>
                   ) : faqs.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
                       {faqs.slice(0, 3).map((faq) => (
@@ -292,7 +290,26 @@ export function AskRegulatorModal({
                     </p>
                   )}
 
-                  <h3 style={{ 
+                  {user && (myQuestions.length > 0 || questionHistoryError) && (
+                    <section aria-labelledby="my-regulator-questions" style={{ marginBottom: '20px' }}>
+                      <h3 id="my-regulator-questions" style={{ fontSize: '14px', fontWeight: 600, color: 'white', margin: '0 0 10px' }}>Your questions</h3>
+                      {questionHistoryError && <p role="status" style={{ color: 'rgba(255,255,255,0.65)', fontSize: '12px' }}>Your question history could not be loaded. You can still submit a new question.</p>}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {myQuestions.map((item) => (
+                          <article key={item.id} style={{ padding: '12px', background: 'rgba(255,255,255,0.03)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                            <p style={{ margin: 0, color: 'white', fontSize: '13px', lineHeight: 1.5 }}>{item.question}</p>
+                            {item.status === 'ANSWERED' && item.answer ? (
+                              <p style={{ margin: '8px 0 0', color: '#6ee7b7', fontSize: '12px', lineHeight: 1.6 }}>Official response: {item.answer}</p>
+                            ) : (
+                              <p style={{ margin: '8px 0 0', color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>Awaiting an official response</p>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  <h3 id="ask-question-label" style={{
                     fontSize: '13px', 
                     fontWeight: 600, 
                     color: 'rgba(255,255,255,0.6)', 
@@ -304,9 +321,13 @@ export function AskRegulatorModal({
                   </h3>
                   
                   <textarea
+                    id="regulator-question"
+                    aria-labelledby="ask-question-label"
+                    aria-describedby="question-character-count"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                     placeholder="Type your question here..."
+                    maxLength={2000}
                     style={{
                       width: '100%',
                       minHeight: '100px',
@@ -321,6 +342,8 @@ export function AskRegulatorModal({
                       outline: 'none',
                     }}
                   />
+                  <div id="question-character-count" className="mt-2 text-right text-xs text-muted-foreground">{question.length} / 2,000</div>
+                  {submitError && <p id="question-error" role="alert" className="mt-2 text-sm text-red-400">{submitError}</p>}
                 </>
               )}
             </div>
