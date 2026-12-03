@@ -88,6 +88,7 @@ export async function POST(request: NextRequest) {
       avatar: user.avatar,
       isVerified: user.isVerified,
       isEmailVerified: user.isVerified,
+      // @ts-ignore: hasCompletedOnboarding is client-side only, not a Prisma User field
       hasCompletedOnboarding: false,
     };
 
