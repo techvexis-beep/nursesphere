@@ -1,0 +1,139 @@
+{
+  "case_study": {
+    "patient_id": "postop_001",
+    "mrn": "7890123-4",
+    "admission_date": "2024-01-15",
+    "diagnosis": "Post-Operative Internal Bleeding",
+    "procedure": "Abdominal hysterectomy",
+    "surgeon": "Dr. Reynolds",
+    "admission_notes": "Patient status post-op day 2 following total abdominal hysterectomy with bilateral salpingo-oophorectomy. Indicated for heavy uterine bleeding. Surgery completed uneventfully. Foley catheter in place with scant dark output. IV access 2 large-bore. Vital signs stable post-extubation.",
+    "care_plan": "Monitor for signs of hemorrhage, manage pain, promote mobility, wound care, educate on post-discharge signs requiring readmission"
+  },
+
+  "ehr_payload": {
+    "vital_signs": {
+      "temperature": 36.8,
+      "heart_rate": 112,
+      "blood_pressure": "98/60",
+      "oxygen_saturation": 95,
+      "respiratory_rate": 22,
+      "pain_scale": 7,
+      "last_updated": "2024-01-17T14:30:00Z"
+    },
+    "nurses_notes": {
+      "notes": "Day 2 post-op. Patient reports increasing abdominal pain (7/10). Dressing shows small amount of dark drainage. Foley catheter outputting 15mL dark red urine over last 2 hours. Family reporting patient appears 'weak and clammy.'",
+      "authored_by": "RN Johnson (RN 45211)",
+      "timestamp": "2024-01-17T10:15:00Z"
+    },
+    "labs": {
+      "hb": 7.2,
+      "hct": 21.5,
+      "wbc": 13.8,
+      "plt": 85000,
+      "creatinine": 1.1,
+      " bun": 28,
+      "pt": 14.2,
+      "ptt": 42,
+      "fibrinogen": "180 mg/dL (low)",
+      "last_updated": "2024-01-17T13:45:00Z"
+    },
+    "orders": {
+      "orders": [
+        "Type and screen obtained",
+        "Blood products: 2 units packed RBCs pending",
+        "IV fluid: LR at 150 mL/hr",
+        "Morphine 2-4 mg IV q4h PRN for pain",
+        "Foley catheter keep open",
+        "Fall precaution precautions",
+        "Diet: advanced as tolerated"
+      ],
+      "nurse_notes_pending": false,
+      "pending_reason": null
+    }
+  },
+
+  "exam_questions": [
+
+    {
+      "id": "q1_sata",
+      "type": "sata",
+      "question": "The nurse is reviewing the laboratory results for a post-op day 2 patient. Which of the following laboratory values indicate active bleeding? (Select ALL that apply)",
+      "options": [
+        { "text": "Hemoglobin 7.2 g/dL", "correct": true },
+        { "text": "Hematocrit 21.5%", "correct": true },
+        { "text": "WBC 13.8 K/µL", "correct": false },
+        { "text": "Platelets 85,000/µL", "correct": false },
+        { "text": "PT 14.2 seconds", "correct": true },
+        { "text": "PTT 42 seconds", "correct": false },
+        { "text": "Fibrinogen 180 mg/dL", "correct": true }
+      ],
+      "framework_mapping": ["ABCs: Circulation", "Maslow: Physiological"],
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "q2_matrix",
+      "type": "matrix",
+      "question": "A patient with post-op internal bleeding. Which clinical findings indicate hypovolemic shock? (Check all clinically indicated cells in the matrix)",
+      "rows": [
+        {
+          "label": " vital signs: hypotension",
+          "cells": [
+            { "text": "BP 98/60", "correct": true },
+            { "text": "BP 130/80", "correct": false }
+          ]
+        },
+        {
+          "label": " skin assessment:",
+          "cells": [
+            { "text": "Cool, clammy skin", "correct": true },
+            { "text": "Warm, dry skin", "correct": false }
+          ]
+        },
+        {
+          "label": " mental status:",
+          "cells": [
+            { "text": "Restless, anxious", "correct": true },
+            { "text": "Alert and oriented", "correct": false }
+          ]
+        },
+        {
+          "label": " urine output:",
+          "cells": [
+            { "text": "15 mL/hr", "correct": true },
+            { "text": "50 mL/hr", "correct": false }
+          ]
+        }
+      ],
+      "column_headers": ["Finding", "Expected in Shock"],
+      "framework_mapping": ["Maslow: Physiological", "ABCs: Perfusion"],
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "q3_bowtie",
+      "type": "bowtie",
+      "question": "The post-op patient reports {option}. Which finding most specifically indicates continuing internal bleeding?",
+      "segments": [
+        { "option_value": "new-onset shortness of breath", "option_label": "new-onset shortness of breath", "is_correct": true },
+        { "option_value": "mild headache", "option_label": "mild headache", "is_correct": false },
+        { "option_value": "slight nausea", "option_label": "slight nausea", "is_correct": false },
+        { "option_value": "moderate joint pain", "option_label": "moderate joint pain", "is_correct": false }
+      ],
+      "correct_answer_index": 0,
+      "framework_mapping": ["ABCs: Airway/Breathing"],
+      "difficulty": "hard"
+    }
+  ],
+
+  "exam_metadata": {
+    "exam_id": "postop_bleeding_001",
+    "title": "Post-Op Internal Bleeding — NGN Practice Exam",
+    "description": "3-question NGN-style examination focusing on recognition of bleeding post-abdominal surgery",
+    "question_type_focus": ["sata", "matrix", "bowtie"],
+    "passing_score": 80,
+    "time_limit_minutes": 10,
+    "total_points": 3,
+    "created": "2024-01-17T00:00:00Z"
+  }
+}
