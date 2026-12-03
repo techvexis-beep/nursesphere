@@ -93,6 +93,7 @@ export interface NurseProfile {
 export interface User {
   id: string;
   email: string;
+  firstName?: string;
   name: string;
   avatar?: string;
   role: UserRole;
