@@ -4,25 +4,23 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  HeartRate,
-  Heart,
-  Syringe,
-  Microscope,
+  Check,
   Folder,
-  FileText,
-  Zap,
+  HeartPulse,
   Home,
-  PlayArrow,
   Loader2,
   Menu,
+  Microscope,
+  Play,
+  Syringe,
 } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, Tabs, Tab } from '@/components/ui';
+import { Button, Card, CardContent, CardHeader } from '@/components/ui';
 import { useUser } from '@/context/UserContext';
 import { useRouter } from 'next/navigation';
 
 // ---------------------------------------------------------------------------
 // Types
-# ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 
 type EHRTab = 'vitals' | 'notes' | 'labs' | 'orders';
 
@@ -33,7 +31,7 @@ type EHRTabPanel = {
 };
 
 const EHR_TAB_PANELS: EHRTabPanel[] = [
-  { value: 'vitals', label: 'Vitals', icon: <HeartRate className="w-3 h-3" /> },
+  { value: 'vitals', label: 'Vitals', icon: <HeartPulse className="w-3 h-3" /> },
   { value: 'notes', label: "Nurses' Notes", icon: <Folder className="w-3 h-3" /> },
   { value: 'labs', label: 'Labs', icon: <Microscope className="w-3 h-3" /> },
   { value: 'orders', label: 'Orders', icon: <Syringe className="w-3 h-3" /> },
@@ -41,7 +39,7 @@ const EHR_TAB_PANELS: EHRTabPanel[] = [
 
 // ---------------------------------------------------------------------------
 // NGN Question Types
-# ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 
 type NGNQuestionType = 'sata' | 'matrix' | 'bowtie';
 
@@ -86,7 +84,7 @@ interface BowtieQuestion {
 
 // ---------------------------------------------------------------------------
 // Exam Dashboard State
-# ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 
 interface ExamDashboardState {
   currentQuestionIndex: number;
@@ -105,15 +103,9 @@ interface ExamDashboardState {
 
 // ---------------------------------------------------------------------------
 // Main Component
-# ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 
-interface ExamDashboardProps {
-  examId?: string;
-}
-
-export const ExamDashboard: React.FC<ExamDashboardProps> = ({
-  examId,
-}) => {
+const ExamDashboard: React.FC = () => {
   const { user } = useUser();
   const router = useRouter();
 
@@ -139,15 +131,14 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
       const newRunning = !prev.timerRunning;
       if (newRunning && prev.timeRemaining > 0) {
         timerRef.current = window.setInterval(() => {
-          setState((s) => ({
-            ...s,
-            timeRemaining: Math.max(0, s.timeRemaining - 1),
-          }));
-          if (s.timeRemaining <= 1) {
-            clearInterval(timerRef.current!);
-            setState((s) => ({ ...s, timerRunning: false, timeRemaining: 0 }));
-            router.push('/exams/results');
-          }
+          setState((s) => {
+            if (s.timeRemaining <= 1) {
+              window.clearInterval(timerRef.current!);
+              router.push('/exams/results');
+              return { ...s, timerRunning: false, timeRemaining: 0 };
+            }
+            return { ...s, timeRemaining: s.timeRemaining - 1 };
+          });
         }, 1000);
       } else if (!newRunning) {
         clearInterval(timerRef.current!);
@@ -311,11 +302,12 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                   ${state.selectedOptions.includes(opt.text)
                     ? 'bg-primary fill-primary'
                     : 'border-slate-500'
-                }`}
+                }
+                `}
               />
               {opt.text}
             </div>
-          ))
+          ))}
         </CardContent>
 
         <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
@@ -326,9 +318,10 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
             variant="outline"
             size="sm"
             onClick={() =>
-              setState((s) =>
-                Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1)
-              )
+              setState((s) => ({
+                ...s,
+                currentQuestionIndex: Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1),
+              }))
             }
           >
             Next →
@@ -363,12 +356,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                   {row.cells.map((cell, cellIdx) => (
                     <div
                       key={cellIdx}
-                      className={`
-                        rounded-md border px-2 py-1 text-xs font-medium transition-colors
-                        ${state.selectedMatrixCells.has(`${row.label}-${cell.text}`)
-                          ? 'bg-primary/20 text-primary'
-                          : 'text-slate-400 hover:bg-slate-800/60'
-                        `}
+                      className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${state.selectedMatrixCells.has(`${row.label}-${cell.text}`) ? 'bg-primary/20 text-primary' : 'text-slate-400 hover:bg-slate-800/60'}`}
                         onClick={() => {
                           const newCell = `${row.label}-${cell.text}`;
                           setState((s) => {
@@ -391,7 +379,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                     ))}
                 </div>
               </div>
-            ))
+            ))}
           </div>
           <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
             <span className="text-sm text-muted-foreground">
@@ -401,9 +389,10 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
               variant="outline"
               size="sm"
               onClick={() =>
-                setState((s) =>
-                  Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1)
-                )
+                setState((s) => ({
+                  ...s,
+                  currentQuestionIndex: Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1),
+                }))
               }
             >
               Next →
@@ -435,13 +424,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
             {segments.map((seg, idx) => (
               <div
                 key={idx}
-                className={`
-                  rounded-md border px-4 py-3 text-sm font-medium transition-colors cursor-pointer
-                  ${state.selectedBowtieIndex === idx
-                    ? 'bg-primary/20 text-primary'
-                    : 'bg-slate-900/50 text-slate-300 hover:bg-slate-700/60'}
-                  focus-visible:ring-primary'
-                `}
+                className={`rounded-md border px-4 py-3 text-sm font-medium transition-colors cursor-pointer focus-visible:ring-primary ${state.selectedBowtieIndex === idx ? 'bg-primary/20 text-primary' : 'bg-slate-900/50 text-slate-300 hover:bg-slate-700/60'}`}
                 onClick={() => setState((s) => ({ ...s, selectedBowtieIndex: idx }))}
               >
                 <span
@@ -450,12 +433,13 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                     ${state.selectedBowtieIndex === idx
                       ? 'bg-primary fill-primary text-white'
                       : 'text-slate-400'}
-                  >
+                  `}
+                >
                     {idx + 1}
                   </span>
                   <span>{seg.option_label}</span>
                 </div>
-              ))
+              ))}
           </div>
           <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
             <span className="text-sm text-muted-foreground">
@@ -467,9 +451,10 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
               variant="outline"
               size="sm"
               onClick={() =>
-                setState((s) =>
-                  Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1)
-                )
+                setState((s) => ({
+                  ...s,
+                  currentQuestionIndex: Math.min(s.currentQuestionIndex + 1, mockQuestions.length - 1),
+                }))
               }
             >
               Next →
@@ -503,7 +488,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
               {state.timerRunning ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <PlayArrow className="w-4 h-4" />
+                <Play className="w-4 h-4" />
               )}
             </Button>
           </div>
@@ -521,10 +506,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            onClick={() =>
-              setState((s) =>
-                setState((prev) => ({ ...prev, showMobileNav: !prev.showMobileNav }))
-              )}
+            aria-label="Open navigation menu"
             className="md:hidden"
           >
             <Menu className="w-5 h-5" />
@@ -543,33 +525,34 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                 <h4 className="font-medium text-sm text-foreground mb-4">
                   Electronic Health Record
                 </h4>
-                <Tabs
-                  defaultValue="vitals"
-                  onValueChange={(val) =>
-                    setState((s) => ({ ...s, selectedEHRTab: val as EHRTab }))
-                  }
-                  className="w-full"
-                >
+                <div role="tablist" aria-label="Electronic health record sections" className="flex flex-wrap gap-2">
                   {EHR_TAB_PANELS.map((panel) => (
-                    <Tab
+                    <button
                       key={panel.value}
-                      value={panel.value}
-                      className="rounded-md border-border/50 text-sm text-muted-foreground hover:bg-slate-800/60"
+                      type="button"
+                      role="tab"
+                      aria-selected={state.selectedEHRTab === panel.value}
+                      onClick={() =>
+                        setState((s) => ({ ...s, selectedEHRTab: panel.value }))
+                      }
+                      className={`rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${state.selectedEHRTab === panel.value ? 'border-primary bg-primary/10 text-foreground' : 'border-border/50 text-muted-foreground hover:bg-slate-800/60'}`}
                     >
-                      <div className="flex items-center gap-2">
-                        <panel.icon className="w-3 h-3" />
+                      <span className="flex items-center gap-2">
+                        {panel.icon}
                         <span className="font-medium">{panel.label}</span>
-                      </div>
-                    </Tab>
+                      </span>
+                    </button>
                   ))}
-                </Tabs>
+                </div>
               </div>
 
               {/* EHR Tab Panels */}
               {EHR_TAB_PANELS.map((panel) => (
-                <TabPanel
-                  value={panel.value}
+                <div
+                  role="tabpanel"
                   key={panel.value}
+                  hidden={state.selectedEHRTab !== panel.value}
+                  aria-label={panel.label}
                 >
                   <div className="space-y-4">
                     {panel.value === 'vitals' && (
@@ -634,12 +617,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                             {mockEHR.nurses_notes.notes}
                           </p>
                           <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-                            <span>{mockEHR.nurses_notes.authored_by}</span>
-                            <span>
-                              {new Date(
-                                mockEHR.nurses_notes.timestamp
-                              ).toLocaleTimeString()}
-                            </span>
+                          <span>Recorded by {mockEHR.nurses_notes.authored_by}</span>
                           </div>
                         </CardContent>
                       </Card>
@@ -714,7 +692,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                           {mockEHR.orders.nurse_notes_pending && (
                             <div className="mt-3 pt-2 border-t border-border/50">
                               <span className="text-xs text-slate-500">
-                                Pending: {mockEHR.orders.pending_reason || 'Nurse notes review'}
+                                Pending: Nurse notes review
                               </span>
                             </div>
                           )}
@@ -722,7 +700,7 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                       </Card>
                     )}
                   </div>
-                </TabPanel>
+                </div>
               ))}
             </div>
 
@@ -758,8 +736,8 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
                         Skip
                       </Button>
                     </div>
-                  </CardHeader>
-                </Card>
+                  </div>
+                </CardHeader>
               </Card>
 
               {/* Question Renderer Based on Type */}
@@ -809,3 +787,5 @@ export const ExamDashboard: React.FC<ExamDashboardProps> = ({
     </main>
   );
 };
+
+export default ExamDashboard;
