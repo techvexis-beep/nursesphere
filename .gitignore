@@ -84,3 +84,11 @@ apps/api/src/prisma/dev.db-journal
 # iOS / Android
 apps/mobile/ios/
 apps/mobile/android/
+
+# Python (tutor-service)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+uv.lock
