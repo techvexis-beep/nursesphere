@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       avatar: user.avatar,
       isVerified: user.isVerified,
       isEmailVerified: user.isVerified,
-      hasCompletedOnboarding: user.hasCompletedOnboarding ?? false,
+      hasCompletedOnboarding: false,
     };
 
     const response = NextResponse.json({
