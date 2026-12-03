@@ -1,10 +1,47 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRegulatorDto, UpdateRegulatorDto, VerifyRegulatorDto, CreatePathwayDto, UpdatePathwayDto, CreateAnnouncementDto, UpdateAnnouncementDto, CreateFAQDto, UpdateFAQDto } from './dto/regulator.dto';
 
 @Injectable()
 export class RegulatorService {
   constructor(private prisma: PrismaService) {}
+
+  private async assertRegulatorMembership(regulatorId: string, userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+
+    if (user?.role === 'ADMIN') return;
+
+    const membership = await this.prisma.regulatorUser.findUnique({
+      where: { regulatorId_userId: { regulatorId, userId } },
+      select: { role: true },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('You do not have access to this regulator');
+    }
+
+    return membership;
+  }
+
+  private async assertRegulatorEditor(regulatorId: string, userId: string) {
+    const membership = await this.assertRegulatorMembership(regulatorId, userId);
+    if (membership && !['OWNER', 'ADMIN', 'EDITOR', 'STAFF'].includes(membership.role)) {
+      throw new ForbiddenException('You do not have permission to manage this regulator');
+    }
+  }
+
+  async assertCanViewRegulator(id: string, userId: string) {
+    await this.assertRegulatorMembership(id, userId);
+  }
+
+  private async assertPlatformAdmin(role: string) {
+    if (role !== 'ADMIN') {
+      throw new ForbiddenException('Only platform administrators can perform this action');
+    }
+  }
 
   private slugify(text: string): string {
     return text
@@ -86,7 +123,8 @@ export class RegulatorService {
     return regulator;
   }
 
-  async createRegulator(dto: CreateRegulatorDto) {
+  async createRegulator(dto: CreateRegulatorDto, role: string) {
+    await this.assertPlatformAdmin(role);
     const slug = this.slugify(dto.name);
     
     // Check if slug exists
@@ -112,7 +150,8 @@ export class RegulatorService {
     });
   }
 
-  async updateRegulator(id: string, dto: UpdateRegulatorDto) {
+  async updateRegulator(id: string, dto: UpdateRegulatorDto, userId: string) {
+    await this.assertRegulatorEditor(id, userId);
     const regulator = await this.findRegulatorById(id);
     
     return this.prisma.regulator.update({
@@ -124,7 +163,8 @@ export class RegulatorService {
     });
   }
 
-  async verifyRegulator(id: string, dto: VerifyRegulatorDto) {
+  async verifyRegulator(id: string, dto: VerifyRegulatorDto, role: string) {
+    await this.assertPlatformAdmin(role);
     const regulator = await this.findRegulatorById(id);
     
     return this.prisma.regulator.update({
@@ -160,7 +200,8 @@ export class RegulatorService {
     return pathway;
   }
 
-  async createPathway(regulatorId: string, dto: CreatePathwayDto) {
+  async createPathway(regulatorId: string, dto: CreatePathwayDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     return this.prisma.licensingPathway.create({
       data: {
         regulatorId,
@@ -181,7 +222,8 @@ export class RegulatorService {
     });
   }
 
-  async updatePathway(regulatorId: string, pathwayId: string, dto: UpdatePathwayDto) {
+  async updatePathway(regulatorId: string, pathwayId: string, dto: UpdatePathwayDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const pathway = await this.prisma.licensingPathway.findFirst({
       where: { id: pathwayId, regulatorId },
     });
@@ -203,7 +245,8 @@ export class RegulatorService {
     });
   }
 
-  async deletePathway(regulatorId: string, pathwayId: string) {
+  async deletePathway(regulatorId: string, pathwayId: string, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const pathway = await this.prisma.licensingPathway.findFirst({
       where: { id: pathwayId, regulatorId },
     });
@@ -226,7 +269,8 @@ export class RegulatorService {
     });
   }
 
-  async createAnnouncement(regulatorId: string, dto: CreateAnnouncementDto) {
+  async createAnnouncement(regulatorId: string, dto: CreateAnnouncementDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     return this.prisma.regulatorAnnouncement.create({
       data: {
         regulatorId,
@@ -241,7 +285,8 @@ export class RegulatorService {
     });
   }
 
-  async updateAnnouncement(regulatorId: string, announcementId: string, dto: UpdateAnnouncementDto) {
+  async updateAnnouncement(regulatorId: string, announcementId: string, dto: UpdateAnnouncementDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const announcement = await this.prisma.regulatorAnnouncement.findFirst({
       where: { id: announcementId, regulatorId },
     });
@@ -261,7 +306,8 @@ export class RegulatorService {
     });
   }
 
-  async deleteAnnouncement(regulatorId: string, announcementId: string) {
+  async deleteAnnouncement(regulatorId: string, announcementId: string, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const announcement = await this.prisma.regulatorAnnouncement.findFirst({
       where: { id: announcementId, regulatorId },
     });
@@ -283,7 +329,8 @@ export class RegulatorService {
     });
   }
 
-  async createFAQ(regulatorId: string, dto: CreateFAQDto) {
+  async createFAQ(regulatorId: string, dto: CreateFAQDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     return this.prisma.regulatorFAQ.create({
       data: {
         regulatorId,
@@ -294,7 +341,8 @@ export class RegulatorService {
     });
   }
 
-  async updateFAQ(regulatorId: string, faqId: string, dto: UpdateFAQDto) {
+  async updateFAQ(regulatorId: string, faqId: string, dto: UpdateFAQDto, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const faq = await this.prisma.regulatorFAQ.findFirst({
       where: { id: faqId, regulatorId },
     });
@@ -316,7 +364,8 @@ export class RegulatorService {
     });
   }
 
-  async deleteFAQ(regulatorId: string, faqId: string) {
+  async deleteFAQ(regulatorId: string, faqId: string, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const faq = await this.prisma.regulatorFAQ.findFirst({
       where: { id: faqId, regulatorId },
     });
@@ -355,7 +404,8 @@ export class RegulatorService {
   }
 
   // Analytics
-  async getAnalytics(regulatorId: string) {
+  async getAnalytics(regulatorId: string, userId: string) {
+    await this.assertRegulatorEditor(regulatorId, userId);
     const regulator = await this.findRegulatorById(regulatorId);
     
     // Get recent analytics

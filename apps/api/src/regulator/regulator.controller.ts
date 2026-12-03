@@ -1,7 +1,9 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { RegulatorService } from './regulator.service';
 import { CreateRegulatorDto, UpdateRegulatorDto, VerifyRegulatorDto, CreatePathwayDto, UpdatePathwayDto, CreateAnnouncementDto, UpdateAnnouncementDto, CreateFAQDto, UpdateFAQDto, RegulatorQueryDto } from './dto/regulator.dto';
 import { AuthGuard } from '@nestjs/passport';
+
+type AuthenticatedRequest = { user: { id: string; role: string } };
 
 @Controller('regulators')
 export class RegulatorController {
@@ -36,23 +38,28 @@ export class RegulatorController {
 
   // Protected endpoints (would need auth in production)
   @Post()
-  async create(@Body() dto: CreateRegulatorDto) {
-    return this.regulatorService.createRegulator(dto);
+  @UseGuards(AuthGuard('jwt'))
+  async create(@Body() dto: CreateRegulatorDto, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.createRegulator(dto, request.user.role);
   }
 
   @Get(':id')
-  async findById(@Param('id') id: string) {
+  @UseGuards(AuthGuard('jwt'))
+  async findById(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    await this.regulatorService.assertCanViewRegulator(id, request.user.id);
     return this.regulatorService.findRegulatorById(id);
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateRegulatorDto) {
-    return this.regulatorService.updateRegulator(id, dto);
+  @UseGuards(AuthGuard('jwt'))
+  async update(@Param('id') id: string, @Body() dto: UpdateRegulatorDto, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.updateRegulator(id, dto, request.user.id);
   }
 
   @Put(':id/verify')
-  async verify(@Param('id') id: string, @Body() dto: VerifyRegulatorDto) {
-    return this.regulatorService.verifyRegulator(id, dto);
+  @UseGuards(AuthGuard('jwt'))
+  async verify(@Param('id') id: string, @Body() dto: VerifyRegulatorDto, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.verifyRegulator(id, dto, request.user.role);
   }
 
   // Pathways
@@ -65,28 +72,34 @@ export class RegulatorController {
   }
 
   @Post(':id/pathways')
+  @UseGuards(AuthGuard('jwt'))
   async createPathway(
     @Param('id') id: string,
     @Body() dto: CreatePathwayDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.createPathway(id, dto);
+    return this.regulatorService.createPathway(id, dto, request.user.id);
   }
 
   @Put(':id/pathways/:pathwayId')
+  @UseGuards(AuthGuard('jwt'))
   async updatePathway(
     @Param('id') id: string,
     @Param('pathwayId') pathwayId: string,
     @Body() dto: UpdatePathwayDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.updatePathway(id, pathwayId, dto);
+    return this.regulatorService.updatePathway(id, pathwayId, dto, request.user.id);
   }
 
   @Delete(':id/pathways/:pathwayId')
+  @UseGuards(AuthGuard('jwt'))
   async deletePathway(
     @Param('id') id: string,
     @Param('pathwayId') pathwayId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.deletePathway(id, pathwayId);
+    return this.regulatorService.deletePathway(id, pathwayId, request.user.id);
   }
 
   // Announcements
@@ -96,28 +109,34 @@ export class RegulatorController {
   }
 
   @Post(':id/announcements')
+  @UseGuards(AuthGuard('jwt'))
   async createAnnouncement(
     @Param('id') id: string,
     @Body() dto: CreateAnnouncementDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.createAnnouncement(id, dto);
+    return this.regulatorService.createAnnouncement(id, dto, request.user.id);
   }
 
   @Put(':id/announcements/:announcementId')
+  @UseGuards(AuthGuard('jwt'))
   async updateAnnouncement(
     @Param('id') id: string,
     @Param('announcementId') announcementId: string,
     @Body() dto: UpdateAnnouncementDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.updateAnnouncement(id, announcementId, dto);
+    return this.regulatorService.updateAnnouncement(id, announcementId, dto, request.user.id);
   }
 
   @Delete(':id/announcements/:announcementId')
+  @UseGuards(AuthGuard('jwt'))
   async deleteAnnouncement(
     @Param('id') id: string,
     @Param('announcementId') announcementId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.deleteAnnouncement(id, announcementId);
+    return this.regulatorService.deleteAnnouncement(id, announcementId, request.user.id);
   }
 
   // FAQs
@@ -127,38 +146,46 @@ export class RegulatorController {
   }
 
   @Post(':id/faqs')
+  @UseGuards(AuthGuard('jwt'))
   async createFAQ(
     @Param('id') id: string,
     @Body() dto: CreateFAQDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.createFAQ(id, dto);
+    return this.regulatorService.createFAQ(id, dto, request.user.id);
   }
 
   @Put(':id/faqs/:faqId')
+  @UseGuards(AuthGuard('jwt'))
   async updateFAQ(
     @Param('id') id: string,
     @Param('faqId') faqId: string,
     @Body() dto: UpdateFAQDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.updateFAQ(id, faqId, dto);
+    return this.regulatorService.updateFAQ(id, faqId, dto, request.user.id);
   }
 
   @Post(':id/faqs/:faqId/upvote')
+  @UseGuards(AuthGuard('jwt'))
   async upvoteFAQ(@Param('faqId') faqId: string) {
     return this.regulatorService.upvoteFAQ(faqId);
   }
 
   @Delete(':id/faqs/:faqId')
+  @UseGuards(AuthGuard('jwt'))
   async deleteFAQ(
     @Param('id') id: string,
     @Param('faqId') faqId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.regulatorService.deleteFAQ(id, faqId);
+    return this.regulatorService.deleteFAQ(id, faqId, request.user.id);
   }
 
   // Analytics
   @Get(':id/analytics')
-  async getAnalytics(@Param('id') id: string) {
-    return this.regulatorService.getAnalytics(id);
+  @UseGuards(AuthGuard('jwt'))
+  async getAnalytics(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.regulatorService.getAnalytics(id, request.user.id);
   }
 }
