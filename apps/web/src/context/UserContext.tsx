@@ -619,11 +619,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
     if (savedUser) {
       try {
         const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
+        // Backward-compat: map legacy isVerified → isEmailVerified
+        const normalizedUser: User = {
+          ...parsedUser,
+          isEmailVerified: parsedUser.isEmailVerified ?? parsedUser.isVerified ?? false,
+          hasCompletedOnboarding: parsedUser.hasCompletedOnboarding ?? false,
+        } as User;
+        setUser(normalizedUser);
         
-        if (!parsedUser.isEmailVerified && parsedUser.hasCompletedOnboarding) {
+        if (!normalizedUser.isEmailVerified && normalizedUser.hasCompletedOnboarding) {
           setShowVerifyEmailModal(true);
-        } else if (!parsedUser.hasCompletedOnboarding) {
+        } else if (!normalizedUser.hasCompletedOnboarding) {
           setShowOnboardingModal(true);
         }
       } catch (e) {

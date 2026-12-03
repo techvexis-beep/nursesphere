@@ -78,20 +78,37 @@ export async function POST(request: NextRequest) {
       { expiresIn: '7d' }
     );
 
-    return NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: `${user.firstName} ${user.lastName}`,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-        avatar: user.avatar,
-        isVerified: user.isVerified,
-      },
+    const userResponse = {
+      id: user.id,
+      email: user.email,
+      name: `${user.firstName} ${user.lastName}`,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      avatar: user.avatar,
+      isVerified: user.isVerified,
+      isEmailVerified: user.isVerified,
+      hasCompletedOnboarding: user.hasCompletedOnboarding ?? false,
+    };
+
+    const response = NextResponse.json({
+      user: userResponse,
       token,
       requiresVerification: !user.isVerified,
     });
+
+    const cookieOptions = {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    };
+
+    response.cookies.set('token', token, cookieOptions);
+    response.cookies.set('user', JSON.stringify(userResponse), cookieOptions);
+
+    return response;
   } catch (error: any) {
     console.error('Login error:', error);
     return NextResponse.json(

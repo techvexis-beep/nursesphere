@@ -77,18 +77,35 @@ export async function POST(request: NextRequest) {
       { expiresIn: '7d' }
     );
 
-    return NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-        isVerified: user.isVerified,
-      },
+    const userResponse = {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      isVerified: user.isVerified,
+      isEmailVerified: user.isVerified,
+      hasCompletedOnboarding: false,
+    };
+
+    const response = NextResponse.json({
+      user: userResponse,
       token,
       requiresVerification: true,
     });
+
+    const cookieOptions = {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    };
+
+    response.cookies.set('token', token, cookieOptions);
+    response.cookies.set('user', JSON.stringify(userResponse), cookieOptions);
+
+    return response;
   } catch (error: any) {
     console.error('Register error:', error);
     return NextResponse.json(
