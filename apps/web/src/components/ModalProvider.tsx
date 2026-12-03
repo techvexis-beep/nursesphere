@@ -4,11 +4,15 @@ import { useUser } from '@/context/UserContext';
 import OnboardingModal from './OnboardingModal';
 import EmailVerificationModal from './EmailVerificationModal';
 import VerificationModal from './VerificationModal';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { Shield } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function ModalProvider() {
   const { showOnboardingModal, showVerifyEmailModal, user } = useUser();
   const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const router = useRouter();
 
   return (
     <>
@@ -17,20 +21,18 @@ export default function ModalProvider() {
       {user && !user.isCreator && (
         <VerificationModalButton onOpen={() => setShowVerificationModal(true)} />
       )}
-      <VerificationModal 
-        isOpen={showVerificationModal} 
-        onClose={() => setShowVerificationModal(false)} 
+      <VerificationModal
+        isOpen={showVerificationModal}
+        onClose={() => setShowVerificationModal(false)}
+        onComplete={() => router.push('/dashboard')}
       />
     </>
   );
 }
 
-import { Shield } from 'lucide-react';
-import { motion } from 'framer-motion';
-
 function VerificationModalButton({ onOpen }: { onOpen: () => void }) {
   const { user } = useUser();
-  
+
   if (user?.verificationStatus === 'verified') return null;
 
   return (
