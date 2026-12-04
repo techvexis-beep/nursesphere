@@ -184,22 +184,18 @@ export default function VerifiedBoardsPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Select
+              <select
                 value={filterStatus}
-                onValueChange={(val) => setFilterStatus(val as any)}
+                onChange={(e) => setFilterStatus(e.target.value)}
                 className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary/50 outline-none"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Filter status" />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="all">Filter</option>
+                {statusOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
               <Input
                 placeholder="Search regulator/country..."
                 value={searchQuery}

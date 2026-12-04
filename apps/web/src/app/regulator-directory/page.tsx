@@ -260,7 +260,7 @@ export default function RegulatorDirectoryPage() {
                       {reg.isVerified ? (
                         <CheckCircle className="text-primary" />
                       ) : (
-                        <XMark className="text-red-500" />
+                        <span className="text-red-500">✕</span>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
