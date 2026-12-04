@@ -83,7 +83,7 @@ export default function PolicyAlertsDashboardPage() {
       const res = await fetch(`/api/regulators/policy-alerts?${params}`);
       const data = await res.json();
       setAlerts(data.alerts || []);
-      setUnreadCount data.unreadCount || 0;
+      setUnreadCount(data.unreadCount || 0);
     } catch (error) {
       console.error('Failed to fetch alerts:', error);
       // Fallback to mock data
