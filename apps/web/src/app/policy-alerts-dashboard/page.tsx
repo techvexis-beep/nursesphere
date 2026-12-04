@@ -77,7 +77,7 @@ export default function PolicyAlertsDashboardPage() {
       if (filterSeverity !== 'all') params.set('severity', filterSeverity);
       if (filterUnread) params.set('isRead', 'false');
       if (followedRegulators.length > 0) {
-        followedRegulators.forEach((reg) => params.add('regulator', reg));
+        followedRegulators.forEach((reg) => params.append('regulator', reg));
       }
 
       const res = await fetch(`/api/regulators/policy-alerts?${params}`);
@@ -222,7 +222,7 @@ export default function PolicyAlertsDashboardPage() {
             <div className="mt-3 p-3 bg-primary/5 rounded-lg">
               <AlertTriangle className="w-4 h-4 text-primary" />
               <span className="font-medium text-primary">
-                {unreadCount} unread alert{' + ' + unreadCount > 1 ? '' : ''}
+                {unreadCount} unread {unreadCount === 1 ? 'alert' : 'alerts'}
               </span>
             </div>
           )}

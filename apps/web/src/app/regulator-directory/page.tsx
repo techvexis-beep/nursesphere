@@ -9,7 +9,6 @@ import {
   Users,
   UsersRound,
   CheckCircle,
-  XMark,
   Map,
   List,
   Search,
@@ -179,8 +178,8 @@ export default function RegulatorDirectoryPage() {
     return matchesCountry && matchesRegion && matchesSearch;
   });
 
-  const countryOptions = ['all', ...new Set(regulators.map((r) => r.country))];
-  const regionOptions = ['all', ...new Set(regulators.map((r) => r.region))];
+  const countryOptions = ['all', ...Array.from(new Set(regulators.map((r) => r.country)))];
+  const regionOptions = ['all', ...Array.from(new Set(regulators.map((r) => r.region)))];
 
   return (
     <div className="min-h-screen bg-background">

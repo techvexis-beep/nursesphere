@@ -186,7 +186,7 @@ export default function VerifiedBoardsPage() {
             <div className="flex items-center gap-2">
               <select
                 value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
+                onChange={(e) => setFilterStatus(e.target.value as 'all' | 'verified' | 'pending')}
                 className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary/50 outline-none"
               >
                 <option value="all">Filter</option>

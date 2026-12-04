@@ -223,16 +223,15 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        {/* Migration Readiness Card - clickable */}
+        {/* Migration Readiness Card */}
         <StatCard
           label="Migration Readiness"
           value={user?.migrationReadiness || '62%'}
           sublabel={user?.migrationDetails || 'Overall progress'}
           trend={user?.migrationTrend || '+5% this month – driven by consistent study'}
           icon={Globe}
-          progress={user?.migrationProgress || 62}
+          progress={user?.migrationReadiness || 62}
           trendColor="green"
-          onClick={() => user?.profile?.targetCountry ? window.location.href = '/migration' : null}
         />
 
         {/* Exam Readiness Card */}
@@ -249,11 +248,11 @@ export default function Dashboard() {
         {/* Clinical Hours Card - country-specific target */}
         <StatCard
           label="Clinical Hours"
-          value={`${user?.profile?.clinicalHours || 45} of ${user?.profile?.clinicalTarget || 100} required`}
-          sublabel={user?.profile?.clinicalTarget ? `Target for ${user.profile.targetCountry || 'USA'}` : 'of 100 required'}
-          trend={user?.clinicalTrend || 'Logging consistently'}
+          value={`${user?.clinicalHours || 45} of ${user?.clinicalTarget || 100} required`}
+          sublabel={user?.clinicalTarget ? `Target for ${user.profile?.targetCountry || 'USA'}` : 'of 100 required'}
+          trend="Logging consistently"
           icon={Clock}
-          progress={user?.clinicalHoursProgress || Math.min((user?.profile?.clinicalHours || 45) / (user?.profile?.clinicalTarget || 100) * 100, 100)}
+          progress={user?.clinicalHoursProgress || Math.min((user?.clinicalHours || 45) / (user?.clinicalTarget || 100) * 100, 100)}
           trendColor="green"
         />
 
