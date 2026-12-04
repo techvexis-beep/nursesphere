@@ -439,6 +439,18 @@ Founder, NurseSphere
 
   return (
     <div className="space-y-6 pb-20 md:pb-8">
+      <section aria-labelledby="regulator-access-heading" className="flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Live workspace</p>
+          <h2 id="regulator-access-heading" className="mt-1 text-lg font-semibold">Regulator dashboard and nurse questions</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">Open the database-backed regulator workspace to review membership-scoped activity and publish official answers.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/regulator-dashboard" className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open regulator dashboard</Link>
+          <Link href="/regulator-dashboard/questions" className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open question inbox</Link>
+        </div>
+      </section>
+
       {/* Toast Notification */}
       <AnimatePresence>
         {toast && (
