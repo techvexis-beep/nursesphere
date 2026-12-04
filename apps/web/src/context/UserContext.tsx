@@ -122,22 +122,22 @@ export interface User {
   referralCode?: string;
   referredBy?: string;
   // Migration & pathway intelligence
-  migrationReadiness: number;        // 0-100 percentage
-  migrationDetails: string;          // Overall progress description
-  migrationTrend: string;            // e.g. "+5% this month – driven by consistent study"
+  migrationReadiness?: number;       // 0-100 percentage
+  migrationDetails?: string;         // Overall progress description
+  migrationTrend?: string;           // e.g. "+5% this month – driven by consistent study"
   // Exam readiness
-  examReadiness: number;             // 0-100 percentage
-  nextExam: string;                  // e.g. "NCLEX-RN"
-  examTrend: string;                 // e.g. "+12% this month – AI-driven weak area targeting"
-  examProgress: number;              // 0-100 percentage
+  examReadiness?: number;            // 0-100 percentage
+  nextExam?: string;                 // e.g. "NCLEX-RN"
+  examTrend?: string;                // e.g. "+12% this month – AI-driven weak area targeting"
+  examProgress?: number;             // 0-100 percentage
   // Clinical tracking
-  clinicalHours: number;             // hours completed
-  clinicalTarget: number;            // hours required for target country
-  clinicalHoursProgress: number;     // 0-100 percentage
+  clinicalHours?: number;            // hours completed
+  clinicalTarget?: number;           // hours required for target country
+  clinicalHoursProgress?: number;    // 0-100 percentage
   // Pathway progress
-  pathwayProgress: number;           // 0-100 percentage complete
-  pathwayDetails: string;            // e.g. "NCLEX → Migration → Licensure"
-  pathwayTrend: string;              // e.g. "+3% this month – progressing through stages"
+  pathwayProgress?: number;          // 0-100 percentage complete
+  pathwayDetails?: string;           // e.g. "NCLEX → Migration → Licensure"
+  pathwayTrend?: string;             // e.g. "+3% this month – progressing through stages"
 }
 
 export interface OnboardingData {
