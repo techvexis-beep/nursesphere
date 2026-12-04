@@ -28,6 +28,21 @@ const adminFetcher = async (url: string) => {
   return response.json();
 };
 
+const adminMutation = async <T,>(url: string, method: string, body?: unknown): Promise<T> => {
+  const token = window.localStorage.getItem('token');
+  const response = await fetch(url, {
+    method,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || 'Unable to save admin changes');
+  return result as T;
+};
+
 interface User {
   id: string;
   name: string;
@@ -113,7 +128,12 @@ interface HospitalClient {
 export default function AdminDashboard() {
   const { data: userData, mutate: refreshUsers, error: userError } = useSWR('/api/admin/users', adminFetcher, { revalidateOnFocus: false });
   const { data: summaryData } = useSWR('/api/admin/summary', adminFetcher, { revalidateOnFocus: false });
+  const { data: announcementData, mutate: refreshAnnouncements } = useSWR('/api/admin/announcements', adminFetcher, { revalidateOnFocus: false });
+  const { data: featureFlagData, mutate: refreshFeatureFlags } = useSWR('/api/admin/feature-flags', adminFetcher, { revalidateOnFocus: false });
+  const announcements: Announcement[] = announcementData?.announcements ?? [];
+  const featureFlags: FeatureFlag[] = featureFlagData?.featureFlags ?? [];
   const [activeSection, setActiveSection] = useState('overview');
+  const [rolloutDrafts, setRolloutDrafts] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -177,22 +197,7 @@ export default function AdminDashboard() {
     { id: '4', userId: '10', userName: 'Fatima Ali', userEmail: 'fatima@example.com', role: 'REGULATORY_BODY', documents: [{ name: 'organization_docs.pdf', url: '#' }, { name: 'official_letter.pdf', url: '#' }], submittedAt: '2024-03-15', status: 'pending' },
   ]);
 
-  const [announcements, setAnnouncements] = useState<Announcement[]>([
-    { id: '1', title: 'NCLEX Passing Standard Update', content: 'Important update regarding NCLEX passing standards for 2026. All migrating nurses should review the new requirements.', author: CREATOR_USER.name, createdAt: '2024-03-15', status: 'active', targetAudience: 'All Users' },
-    { id: '2', title: 'New Migration Pathway Added', content: 'We have added new migration pathways for Australia. Check the updated requirements and start your journey today!', author: CREATOR_USER.name, createdAt: '2024-03-10', status: 'active', targetAudience: 'Migrating Nurses' },
-    { id: '3', title: 'Platform Maintenance Notice', content: 'Scheduled maintenance on March 25th from 2AM-4AM EST. Some features may be temporarily unavailable.', author: CREATOR_USER.name, createdAt: '2024-03-18', status: 'draft', targetAudience: 'All Users' },
-  ]);
-
   const [messages, setMessages] = useState<Message[]>([]);
-
-  const [featureFlags, setFeatureFlags] = useState<FeatureFlag[]>([
-    { id: '1', name: 'AI Study Tutor', description: 'Enable AI-powered study assistance', enabled: true, rolloutPercentage: 100, category: 'AI Features' },
-    { id: '2', name: 'Video Consultation', description: 'Enable video consultation feature', enabled: false, rolloutPercentage: 0, category: 'Features' },
-    { id: '3', name: 'Blockchain Credentials', description: 'Verify credentials on blockchain', enabled: true, rolloutPercentage: 50, category: 'Security' },
-    { id: '4', name: 'Live Q&A Sessions', description: 'Enable live Q&A with regulators', enabled: true, rolloutPercentage: 100, category: 'Community' },
-    { id: '5', name: 'Gamification', description: 'Enable badges and rewards system', enabled: true, rolloutPercentage: 100, category: 'Engagement' },
-    { id: '6', name: 'Marketplace', description: 'Enable nurse marketplace', enabled: true, rolloutPercentage: 80, category: 'Features' },
-  ]);
 
   const [auditLogs] = useState<AuditLog[]>([]);
 
@@ -391,47 +396,71 @@ Founder, NurseSphere
   };
 
   // Announcement Functions
-  const handleCreateAnnouncement = () => {
-    if (announcementForm.title && announcementForm.content) {
-      const newAnnouncement: Announcement = {
-        id: `ann_${Date.now()}`,
-        ...announcementForm,
-        author: CREATOR_USER.name,
-        createdAt: new Date().toISOString()
-      };
-      setAnnouncements([newAnnouncement, ...announcements]);
+  const handleCreateAnnouncement = async () => {
+    if (!announcementForm.title.trim() || !announcementForm.content.trim()) {
+      showToast('Please fill in all required fields', 'error');
+      return;
+    }
+
+    try {
+      await adminMutation('/api/admin/announcements', 'POST', announcementForm);
+      await refreshAnnouncements();
       setShowAnnouncementModal(false);
       setAnnouncementForm({ title: '', content: '', targetAudience: 'All Users', status: 'draft' });
       showToast('Announcement created successfully!', 'success');
-      addAuditLog('Announcement Created', newAnnouncement.title, `Created new announcement`);
-    } else {
-      showToast('Please fill in all required fields', 'error');
+      addAuditLog('Announcement Created', announcementForm.title, 'Created new announcement');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to create announcement', 'error');
     }
   };
 
-  const handlePublishAnnouncement = (announcementId: string) => {
-    setAnnouncements(announcements.map(a => 
-      a.id === announcementId ? { ...a, status: 'active' as const } : a
-    ));
-    showToast('Announcement published!', 'success');
-    addAuditLog('Announcement Published', announcements.find(a => a.id === announcementId)?.title || '', 'Published announcement');
+  const handlePublishAnnouncement = async (announcementId: string) => {
+    try {
+      await adminMutation(`/api/admin/announcements/${encodeURIComponent(announcementId)}`, 'PATCH', { status: 'active' });
+      await refreshAnnouncements();
+      showToast('Announcement published!', 'success');
+      addAuditLog('Announcement Published', announcements.find((item) => item.id === announcementId)?.title || '', 'Published announcement');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to publish announcement', 'error');
+    }
   };
 
-  const handleDeleteAnnouncement = (announcementId: string) => {
-    if (confirm('Are you sure you want to delete this announcement?')) {
-      setAnnouncements(announcements.filter(a => a.id !== announcementId));
+  const handleDeleteAnnouncement = async (announcementId: string) => {
+    if (!confirm('Are you sure you want to delete this announcement?')) return;
+    try {
+      await adminMutation(`/api/admin/announcements/${encodeURIComponent(announcementId)}`, 'DELETE');
+      await refreshAnnouncements();
       showToast('Announcement deleted!', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to delete announcement', 'error');
     }
   };
 
-  // Feature Toggle
-  const handleToggleFeature = (featureId: string) => {
-    setFeatureFlags(featureFlags.map(f => 
-      f.id === featureId ? { ...f, enabled: !f.enabled } : f
-    ));
-    const feature = featureFlags.find(f => f.id === featureId);
-    if (feature) {
+  const handleToggleFeature = async (featureId: string) => {
+    const feature = featureFlags.find((item) => item.id === featureId);
+    if (!feature) return;
+    try {
+      await adminMutation(`/api/admin/feature-flags/${encodeURIComponent(featureId)}`, 'PATCH', { enabled: !feature.enabled });
+      await refreshFeatureFlags();
       addAuditLog('Feature Toggled', feature.name, `${feature.enabled ? 'Disabled' : 'Enabled'} ${feature.name}`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to update feature flag', 'error');
+    }
+  };
+
+  const handleSaveRollout = async (featureId: string, percentage: number) => {
+    try {
+      await adminMutation(`/api/admin/feature-flags/${encodeURIComponent(featureId)}`, 'PATCH', { rolloutPercentage: percentage });
+      await refreshFeatureFlags();
+      setRolloutDrafts((current) => {
+        const next = { ...current };
+        delete next[featureId];
+        return next;
+      });
+      showToast('Feature rollout updated.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to update rollout', 'error');
+      await refreshFeatureFlags();
     }
   };
 
@@ -1175,6 +1204,13 @@ Founder, NurseSphere
             </div>
 
             <div className="space-y-4">
+              {announcementData && announcements.length === 0 && (
+                <Card>
+                  <CardContent className="p-8 text-center text-sm text-muted-foreground">
+                    No announcements yet. Create one to publish an update or save a draft.
+                  </CardContent>
+                </Card>
+              )}
               {announcements.map((announcement) => (
                 <Card key={announcement.id}>
                   <CardContent className="p-4 md:p-6">
@@ -1251,21 +1287,28 @@ Founder, NurseSphere
                       <div className="flex-1 mr-4">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-xs text-muted-foreground">Rollout</span>
-                          <span className="text-sm font-medium text-foreground">{flag.rolloutPercentage}%</span>
+                          <span className="text-sm font-medium text-foreground">{rolloutDrafts[flag.id] ?? flag.rolloutPercentage}%</span>
                         </div>
-                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${flag.rolloutPercentage}%`,
-                              background: flag.enabled
-                                ? 'linear-gradient(90deg, #6366F1, #10B981)'
-                                : '#EF4444'
-                            }}
-                          />
-                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={rolloutDrafts[flag.id] ?? flag.rolloutPercentage}
+                          aria-label={`Rollout percentage for ${flag.name}`}
+                          className="w-full accent-primary"
+                          onChange={(event) => setRolloutDrafts((current) => ({ ...current, [flag.id]: Number(event.target.value) }))}
+                          onPointerUp={(event) => handleSaveRollout(flag.id, Number(event.currentTarget.value))}
+                          onKeyUp={(event) => {
+                            if (event.key === 'Enter') handleSaveRollout(flag.id, Number(event.currentTarget.value));
+                          }}
+                        />
                       </div>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={flag.enabled}
+                        aria-label={`Enable ${flag.name}`}
                         onClick={() => handleToggleFeature(flag.id)}
                         className={`relative w-12 md:w-14 h-7 md:h-8 rounded-full transition-all flex-shrink-0 ${
                           flag.enabled ? 'bg-primary' : 'bg-muted'

@@ -440,6 +440,34 @@ model RegulatorAnnouncement {
   @@map("regulator_announcements")
 }
 
+model AdminAnnouncement {
+  id             String   @id @default(uuid())
+  title          String
+  content        String
+  author         String
+  targetAudience String   @default("All Users")
+  status         String   @default("draft")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("admin_announcements")
+}
+
+model FeatureFlag {
+  id                String   @id @default(uuid())
+  key               String   @unique
+  name              String
+  description       String
+  enabled           Boolean  @default(false)
+  rolloutPercentage Int      @default(0)
+  category          String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("feature_flags")
+}
+
 model LicensingPathway {
   id              String    @id @default(uuid())
   regulatorId     String
