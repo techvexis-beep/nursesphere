@@ -17,7 +17,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Regulator {
   id: string;
@@ -77,7 +76,7 @@ const MOCK_REGULATORS: Regulator[] = [
     country: 'Australia',
     region: 'Asia-Pacific',
     licenseType: 'AHPRA Registration',
-    website: 'https://www Ahpra.gov.au',
+    website: 'https://www.aphra.gov.au',
     isVerified: true,
     memberCount: 25,
     examRequired: true,
@@ -203,38 +202,30 @@ export default function RegulatorDirectoryPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary/50 outline-none w-64"
               />
-              <Select
+              <select
                 value={filterCountry}
-                onValueChange={(val) => setFilterCountry(val as string)}
+                onChange={(e) => setFilterCountry(e.target.value)}
                 className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary/50 outline-none ml-2"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Country" />
-                </SelectTrigger>
-                <SelectContent>
-                  {countryOptions.map((country) => (
-                    <SelectItem key={country} value={country}>
-                      {country === 'all' ? 'All Countries' : country}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select
+                <option value="all">All Countries</option>
+                {countryOptions.map((country) => (
+                  <option key={country} value={country}>
+                    {country === 'all' ? 'All Countries' : country}
+                  </option>
+                ))}
+              </select>
+              <select
                 value={filterRegion}
-                onValueChange={(val) => setFilterRegion(val as string)}
+                onChange={(e) => setFilterRegion(e.target.value)}
                 className="bg-card border border-border rounded-lg px-3 py-2 text-sm ml-2 focus:border-primary/50 outline-none"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Region" />
-                </SelectTrigger>
-                <SelectContent>
-                  {regionOptions.map((region) => (
-                    <SelectItem key={region} value={region}>
-                      {region === 'all' ? 'All Regions' : region}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="all">All Regions</option>
+                {regionOptions.map((region) => (
+                  <option key={region} value={region}>
+                    {region === 'all' ? 'All Regions' : region}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
@@ -316,16 +307,18 @@ export default function RegulatorDirectoryPage() {
               <div className="text-xs text-muted-foreground">Total Regulators</div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-green-500">{regulators.filter((r) => r.isVerified).length}</div>
+              <div className="text-2xl font-bold text-green-500">
+                {regulators.filter((r) => r.isVerified).length}
+              </div>
               <div className="text-xs text-muted-foreground">Verified</div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-blue-500">{regulators.length}</div>
+              <div className="text-2xl font-bold text-blue-500">8</div>
               <div className="text-xs text-muted-foreground">Active</div>
             </div>
             <div>
               <div className="text-2xl font-bold text-orange-500">8</div>
-              <div className="text-xs text-muted-foreigning">Pending Verification</div>
+              <div className="text-xs text-muted-foreground">Pending Verification</div>
             </div>
           </div>
         </div>
