@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import useSWR from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import {
@@ -20,6 +21,13 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { CREATOR_USER } from '@/context/UserContext';
 
+const adminFetcher = async (url: string) => {
+  const token = window.localStorage.getItem('token');
+  const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new Error(response.status === 403 ? 'Admin access required' : 'Unable to load admin data');
+  return response.json();
+};
+
 interface User {
   id: string;
   name: string;
@@ -32,6 +40,7 @@ interface User {
   lastActive: string;
   phone?: string;
   bio?: string;
+  isActive?: boolean;
 }
 
 interface VerificationRequest {
@@ -102,6 +111,8 @@ interface HospitalClient {
 }
 
 export default function AdminDashboard() {
+  const { data: userData, mutate: refreshUsers, error: userError } = useSWR('/api/admin/users', adminFetcher, { revalidateOnFocus: false });
+  const { data: summaryData } = useSWR('/api/admin/summary', adminFetcher, { revalidateOnFocus: false });
   const [activeSection, setActiveSection] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState('');
@@ -144,18 +155,20 @@ export default function AdminDashboard() {
   ]);
   const [selectedHospital, setSelectedHospital] = useState<HospitalClient | null>(null);
 
-  const [users, setUsers] = useState<User[]>([
-    { id: '1', name: 'Sarah Johnson', email: 'sarah@example.com', role: 'LICENSED_NURSE', status: 'active', verified: true, country: 'Nigeria', joinedAt: '2024-01-15', lastActive: '2 hours ago', phone: '+2348012345678' },
-    { id: '2', name: 'Maria Garcia', email: 'maria@example.com', role: 'NURSE_STUDENT', status: 'active', verified: true, country: 'Philippines', joinedAt: '2024-02-20', lastActive: '5 hours ago', phone: '+639171234567' },
-    { id: '3', name: 'James Wilson', email: 'james@example.com', role: 'MIGRATING_NURSE', status: 'pending', verified: false, country: 'India', joinedAt: '2024-03-10', lastActive: '1 day ago' },
-    { id: '4', name: 'NCSBN Admin', email: 'admin@ncbsn.org', role: 'REGULATORY_BODY', status: 'active', verified: true, country: 'USA', joinedAt: '2023-06-01', lastActive: '1 hour ago' },
-    { id: '5', name: 'Amara Okafor', email: 'amara@example.com', role: 'NURSE_ADVOCATE', status: 'active', verified: true, country: 'Ghana', joinedAt: '2024-01-05', lastActive: '3 hours ago' },
-    { id: '6', name: 'Chen Wei', email: 'chen@example.com', role: 'LICENSED_NURSE', status: 'suspended', verified: true, country: 'China', joinedAt: '2023-11-20', lastActive: '10 days ago' },
-    { id: '7', name: 'Emily Brown', email: 'emily@example.com', role: 'NURSE_STUDENT', status: 'active', verified: false, country: 'UK', joinedAt: '2024-03-15', lastActive: '30 mins ago' },
-    { id: '8', name: 'Robert Kim', email: 'robert@example.com', role: 'MIGRATING_NURSE', status: 'active', verified: true, country: 'South Korea', joinedAt: '2024-02-01', lastActive: '6 hours ago' },
-    { id: '9', name: 'Ahmed Hassan', email: 'ahmed@example.com', role: 'LICENSED_NURSE', status: 'active', verified: true, country: 'UAE', joinedAt: '2024-01-20', lastActive: '4 hours ago' },
-    { id: '10', name: 'Fatima Ali', email: 'fatima@example.com', role: 'NURSE_STUDENT', status: 'pending', verified: false, country: 'Saudi Arabia', joinedAt: '2024-03-18', lastActive: '1 hour ago' },
-  ]);
+  const users: User[] = (userData?.users ?? []).map((record: any) => ({
+    id: record.id,
+    name: `${record.firstName} ${record.lastName}`.trim(),
+    email: record.email,
+    role: record.role,
+    status: record.isActive ? (record.isVerified ? 'active' : 'pending') : 'suspended',
+    isActive: record.isActive,
+    verified: record.isVerified,
+    country: record.profile?.country || '—',
+    joinedAt: record.createdAt,
+    lastActive: '—',
+    phone: record.phone || undefined,
+    bio: record.profile?.bio || undefined,
+  }));
 
   const [verifications, setVerifications] = useState<VerificationRequest[]>([
     { id: '1', userId: '3', userName: 'James Wilson', userEmail: 'james@example.com', role: 'MIGRATING_NURSE', documents: [{ name: 'nursing_license.pdf', url: '#' }, { name: 'passport.pdf', url: '#' }], submittedAt: '2024-03-18', status: 'pending' },
@@ -181,21 +194,15 @@ export default function AdminDashboard() {
     { id: '6', name: 'Marketplace', description: 'Enable nurse marketplace', enabled: true, rolloutPercentage: 80, category: 'Features' },
   ]);
 
-  const [auditLogs] = useState<AuditLog[]>([
-    { id: '1', action: 'User Verified', performedBy: CREATOR_USER.name, target: 'Ahmed Hassan', timestamp: '2024-03-18 14:30', details: 'Approved nursing license verification' },
-    { id: '2', action: 'User Suspended', performedBy: CREATOR_USER.name, target: 'Chen Wei', timestamp: '2024-03-18 13:15', details: 'Account suspended for policy violation' },
-    { id: '3', action: 'Feature Toggled', performedBy: CREATOR_USER.name, target: 'Video Consultation', timestamp: '2024-03-18 11:00', details: 'Enabled feature for beta testing' },
-    { id: '4', action: 'Announcement Posted', performedBy: CREATOR_USER.name, target: 'NCLEX Update', timestamp: '2024-03-18 10:30', details: 'Published announcement to all users' },
-    { id: '5', action: 'Message Sent', performedBy: CREATOR_USER.name, target: 'Sarah Johnson', timestamp: '2024-03-18 09:00', details: 'Welcome message sent via AI' },
-  ]);
+  const [auditLogs] = useState<AuditLog[]>([]);
 
   const stats = {
-    totalUsers: 52478,
-    activeUsers: 12543,
-    pendingVerifications: verifications.filter(v => v.status === 'pending').length,
-    totalMigrations: 3421,
-    examAttempts: 125680,
-    passRate: 94.5,
+    totalUsers: summaryData?.totalUsers ?? 0,
+    activeUsers: summaryData?.activeUsers ?? 0,
+    pendingVerifications: summaryData?.unverifiedUsers ?? 0,
+    totalMigrations: summaryData?.totalMigrations ?? 0,
+    examAttempts: summaryData?.examAttempts ?? 0,
+    passRate: 0,
   };
 
   const menuItems = [
@@ -231,34 +238,65 @@ export default function AdminDashboard() {
     setUserForm({ ...user });
   };
 
-  const handleSaveUser = () => {
-    if (userForm) {
-      setUsers(users.map(u => u.id === userForm.id ? userForm : u));
+  const updateUser = async (userId: string, changes: Record<string, unknown>) => {
+    const token = window.localStorage.getItem('token');
+    const response = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(changes),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Unable to update user');
+    await refreshUsers();
+    return result.user;
+  };
+
+  const handleSaveUser = async () => {
+    if (!userForm) return;
+    const [firstName, ...lastNameParts] = userForm.name.trim().split(/\s+/);
+    setLoading(true);
+    try {
+      await updateUser(userForm.id, {
+        firstName,
+        lastName: lastNameParts.join(' ') || firstName,
+        email: userForm.email,
+        role: userForm.role,
+        isActive: userForm.status !== 'suspended',
+        isVerified: userForm.verified,
+        phone: userForm.phone ?? null,
+        country: userForm.country ?? null,
+        bio: userForm.bio ?? null,
+      });
       setEditingUser(null);
       setUserForm(null);
-      showToast('User updated successfully!', 'success');
-      addAuditLog('User Updated', userForm.name, `Updated user profile for ${userForm.name}`);
+      showToast('User updated successfully', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to update user', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleToggleUserStatus = (userId: string) => {
-    setUsers(users.map(u => {
-      if (u.id === userId) {
-        const newStatus = u.status === 'active' ? 'suspended' : 'active';
-        addAuditLog(newStatus === 'suspended' ? 'User Suspended' : 'User Activated', u.name, `Changed status to ${newStatus}`);
-        return { ...u, status: newStatus };
-      }
-      return u;
-    }));
-    showToast('User status updated!', 'success');
+  const handleToggleUserStatus = async (userId: string) => {
+    const user = users.find((item) => item.id === userId);
+    if (!user) return;
+    try {
+      await updateUser(userId, { isActive: !(user.isActive ?? true) });
+      showToast('User status updated', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to update status', 'error');
+    }
   };
 
-  const handleDeleteUser = (userId: string) => {
-    const user = users.find(u => u.id === userId);
-    if (user && confirm(`Are you sure you want to delete ${user.name}?`)) {
-      setUsers(users.filter(u => u.id !== userId));
-      addAuditLog('User Deleted', user.name, `Deleted user account`);
-      showToast('User deleted successfully!', 'success');
+  const handleDeleteUser = async (userId: string) => {
+    const user = users.find((item) => item.id === userId);
+    if (user && confirm(`Suspend ${user.name}? This preserves their account data.`)) {
+      try {
+        await updateUser(userId, { isActive: false });
+        showToast('User suspended', 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Unable to suspend user', 'error');
+      }
     }
   };
 
@@ -327,9 +365,6 @@ Founder, NurseSphere
   const handleApproveVerification = (verification: VerificationRequest) => {
     setVerifications(verifications.map(v => 
       v.id === verification.id ? { ...v, status: 'approved' as const } : v
-    ));
-    setUsers(users.map(u => 
-      u.email === verification.userEmail ? { ...u, verified: true, status: 'active' as const } : u
     ));
     showToast(`Verification approved for ${verification.userName}!`, 'success');
     addAuditLog('Verification Approved', verification.userName, `Approved ${verification.role.replace(/_/g, ' ')} verification`);
@@ -542,10 +577,10 @@ Founder, NurseSphere
             {/* Stats Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
               {[
-                { label: 'Total Users', value: stats.totalUsers.toLocaleString(), icon: Users, color: '#6366F1', trend: '+12.5%' },
-                { label: 'Active Users', value: stats.activeUsers.toLocaleString(), icon: Activity, color: '#10B981', trend: '+8.2%' },
-                { label: 'Pending Verify', value: stats.pendingVerifications, icon: Shield, color: '#F59E0B', trend: '-15%' },
-                { label: 'Total Migrations', value: stats.totalMigrations.toLocaleString(), icon: Globe, color: '#8B5CF6', trend: '+23.1%' },
+                { label: 'Total Users', value: stats.totalUsers.toLocaleString(), icon: Users, color: '#6366F1' },
+                { label: 'Active Users', value: stats.activeUsers.toLocaleString(), icon: Activity, color: '#10B981' },
+                { label: 'Email Unverified', value: stats.pendingVerifications.toLocaleString(), icon: Shield, color: '#F59E0B' },
+                { label: 'Total Migrations', value: stats.totalMigrations.toLocaleString(), icon: Globe, color: '#8B5CF6' },
               ].map((stat, i) => (
                 <motion.div
                   key={i}
@@ -560,12 +595,7 @@ Founder, NurseSphere
                       <stat.icon size={24} style={{ color: stat.color }} />
                     </div>
                     <p className="text-xs md:text-sm text-muted-foreground mb-1">{stat.label}</p>
-                    <div className="flex items-end justify-between">
-                      <p className="text-xl md:text-3xl font-bold text-foreground">{stat.value}</p>
-                      <span className="text-xs font-medium text-emerald-400 flex items-center gap-1">
-                        <TrendingUp size={12} /> {stat.trend}
-                      </span>
-                    </div>
+                    <p className="text-xl md:text-3xl font-bold text-foreground">{stat.value}</p>
                   </div>
                 </motion.div>
               ))}
@@ -678,13 +708,17 @@ Founder, NurseSphere
                       <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">User</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Role</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Verified</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Email Verified</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Country</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredUsers.map((user) => (
+                    {userError ? (
+                      <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-destructive" role="alert">{userError.message}</td></tr>
+                    ) : filteredUsers.length === 0 ? (
+                      <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">{userData ? 'No users match these filters.' : 'Loading users…'}</td></tr>
+                    ) : filteredUsers.map((user) => (
                       <tr key={user.id} className="hover:bg-accent/30 transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
@@ -729,12 +763,12 @@ Founder, NurseSphere
                               variant="ghost"
                               size="icon"
                               onClick={() => handleToggleUserStatus(user.id)}
-                              className={user.status === 'active' ? 'hover:bg-amber-500/20 hover:text-amber-400' : 'hover:bg-emerald-500/20 hover:text-emerald-400'}
-                              title={user.status === 'active' ? 'Suspend' : 'Activate'}
+                              className={user.isActive ? 'hover:bg-amber-500/20 hover:text-amber-400' : 'hover:bg-emerald-500/20 hover:text-emerald-400'}
+                              title={user.isActive ? 'Suspend' : 'Activate'}
                             >
-                              {user.status === 'active' ? <Ban size={16} /> : <Unlock size={16} />}
+                              {user.isActive ? <Ban size={16} /> : <Unlock size={16} />}
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)} className="hover:bg-red-500/20 hover:text-red-400" title="Delete">
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)} className="hover:bg-red-500/20 hover:text-red-400" title="Suspend account" aria-label={`Suspend ${user.name}`}>
                               <Trash size={16} />
                             </Button>
                           </div>

@@ -1,469 +1,166 @@
 'use client';
 
-import { useState } from 'react';
+import useSWR from 'swr';
 import { motion } from 'framer-motion';
-import { 
-  DollarSign, TrendingUp, Users, CreditCard,
-  Building, Shield, ArrowUpRight, ArrowDownRight,
-  Download, RefreshCw, Crown, Sparkles, BarChart3,
-  PieChart, Activity, Target, CheckCircle2, Clock
-} from 'lucide-react';
+import { Activity, BarChart3, CreditCard, Crown, DollarSign, RefreshCw, TrendingUp, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
-interface RevenueMetrics {
-  mrr: number;
-  arr: number;
-  activeSubscribers: number;
-  freeUsers: number;
-  proUsers: number;
-  enterpriseUsers: number;
-  churnRate: number;
-  ltv: number;
-  arpu: number;
-  verificationRevenue: number;
-  hospitalRevenue: number;
-  totalRevenue: number;
-}
-
-const DEMO_METRICS: RevenueMetrics = {
-  mrr: 12847,
-  arr: 154164,
-  activeSubscribers: 847,
-  freeUsers: 12534,
-  proUsers: 712,
-  enterpriseUsers: 135,
-  churnRate: 2.4,
-  ltv: 847,
-  arpu: 15.17,
-  verificationRevenue: 4250,
-  hospitalRevenue: 8547,
-  totalRevenue: 12797,
-};
-
-interface MonthlyRevenue {
-  month: string;
-  subscription: number;
-  verification: number;
-  hospital: number;
-  total: number;
-}
-
-const MONTHLY_REVENUE: MonthlyRevenue[] = [
-  { month: 'Sep', subscription: 4200, verification: 1800, hospital: 3200, total: 9200 },
-  { month: 'Oct', subscription: 4800, verification: 2100, hospital: 3800, total: 10700 },
-  { month: 'Nov', subscription: 5100, verification: 2400, hospital: 4200, total: 11700 },
-  { month: 'Dec', subscription: 5400, verification: 2800, hospital: 4800, total: 13000 },
-  { month: 'Jan', subscription: 6200, verification: 3200, hospital: 5400, total: 14800 },
-  { month: 'Feb', subscription: 6800, verification: 3600, hospital: 6000, total: 16400 },
-];
-
-interface Invoice {
-  id: string;
-  customer: string;
-  email: string;
-  type: 'subscription' | 'verification' | 'hospital';
-  amount: number;
-  status: 'paid' | 'pending' | 'failed';
-  date: string;
-}
-
-const RECENT_INVOICES: Invoice[] = [
-  { id: 'INV-001', customer: 'Medicore General Hospital', email: 'billing@medicore.com', type: 'hospital', amount: 1499, status: 'paid', date: '2024-03-15' },
-  { id: 'INV-002', customer: 'Sarah Johnson', email: 'sarah@example.com', type: 'subscription', amount: 19, status: 'paid', date: '2024-03-14' },
-  { id: 'INV-003', customer: 'City Health Medical Center', email: 'billing@cityhealth.org', type: 'hospital', amount: 599, status: 'paid', date: '2024-03-13' },
-  { id: 'INV-004', customer: 'James Wilson', email: 'james@example.com', type: 'verification', amount: 29, status: 'paid', date: '2024-03-12' },
-  { id: 'INV-005', customer: 'Emily Rodriguez', email: 'emily@example.com', type: 'subscription', amount: 19, status: 'pending', date: '2024-03-11' },
-];
-
-interface SubscriptionBreakdown {
-  tier: string;
-  users: number;
-  price: number;
-  revenue: number;
-  percentage: number;
-}
-
-const SUBSCRIPTION_BREAKDOWN: SubscriptionBreakdown[] = [
-  { tier: 'Pro ($19/mo)', users: 712, price: 19, revenue: 13528, percentage: 52 },
-  { tier: 'Enterprise ($99/mo)', users: 135, price: 99, revenue: 13365, percentage: 51 },
-  { tier: 'Free', users: 12534, price: 0, revenue: 0, percentage: 0 },
-];
-
-export default function RevenueDashboard() {
-  const [dateRange, setDateRange] = useState('30d');
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 1500);
+interface RevenueData {
+  metrics: {
+    mrr: number;
+    arr: number;
+    activeSubscribers: number;
+    freeUsers: number;
+    proUsers: number;
+    enterpriseUsers: number;
+    arpu: number;
+    totalUsers: number;
   };
+  monthlyRevenue: { month: string; subscription: number; total: number }[];
+  recentSubscriptions: {
+    id: string;
+    plan: string;
+    status: string;
+    createdAt: string;
+    customer: string;
+    user: { email: string };
+  }[];
+}
 
-  const StatCard = ({ 
-    title, 
-    value, 
-    subtitle, 
-    trend, 
-    icon: Icon, 
-    color,
-    prefix = ''
-  }: { 
-    title: string; 
-    value: string | number; 
-    subtitle?: string;
-    trend?: number; 
-    icon: React.ElementType; 
-    color: string;
-    prefix?: string;
-  }) => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="p-5 rounded-xl bg-card border border-border"
-    >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs text-muted-foreground uppercase tracking-wide">{title}</span>
-        <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${color}20` }}>
-          <Icon size={18} style={{ color }} />
-        </div>
+async function revenueFetcher(url: string): Promise<RevenueData> {
+  const token = window.localStorage.getItem('token');
+  const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new Error(response.status === 403 ? 'Admin access required' : 'Unable to load revenue data');
+  return response.json();
+}
+
+function MetricCard({ title, value, subtitle, icon: Icon, color }: {
+  title: string;
+  value: string;
+  subtitle: string;
+  icon: typeof DollarSign;
+  color: string;
+}) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-border bg-card p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">{title}</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: `${color}20` }}>
+          <Icon size={18} style={{ color }} aria-hidden="true" />
+        </span>
       </div>
-      <div className="flex items-end justify-between">
-        <p className="text-2xl font-bold text-foreground">{prefix}{typeof value === 'number' ? value.toLocaleString() : value}</p>
-        {trend !== undefined && (
-          <div className={`flex items-center gap-1 text-xs font-medium ${trend >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-            {trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-            {Math.abs(trend)}%
-          </div>
-        )}
-      </div>
-      {subtitle && <p className="text-xs text-muted-foreground/70 mt-1">{subtitle}</p>}
+      <p className="text-2xl font-bold text-foreground">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
     </motion.div>
   );
+}
+
+export default function RevenueDashboard() {
+  const { data, error, mutate, isLoading } = useSWR('/api/admin/revenue', revenueFetcher, { revalidateOnFocus: false });
+  const metrics = data?.metrics;
+  const monthlyRevenue = data?.monthlyRevenue ?? [];
+  const recentSubscriptions = data?.recentSubscriptions ?? [];
+  const maxMonthlyRevenue = Math.max(1, ...monthlyRevenue.map((item) => item.subscription));
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-2xl bg-card border border-border"
-      >
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-20 -right-20 w-40 h-40 rounded-full blur-3xl opacity-30 bg-gradient-to-br from-emerald-500/40 to-teal-500/40" />
-          <div className="absolute -bottom-20 -left-20 w-40 h-40 rounded-full blur-3xl opacity-20 bg-gradient-to-br from-violet-500/40 to-purple-500/40" />
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
+              <DollarSign size={28} className="text-emerald-500" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-foreground">Revenue Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Subscription estimates from the connected PostgreSQL database</p>
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => mutate()} disabled={isLoading}>
+            <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} aria-hidden="true" />
+            Refresh
+          </Button>
         </div>
-
-        <div className="relative p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20 border border-emerald-500/30 flex items-center justify-center">
-                <DollarSign size={28} className="text-emerald-400" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-foreground">Revenue Dashboard</h1>
-                <p className="text-sm text-muted-foreground">Real-time revenue analytics and metrics</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <select
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="px-3 py-2 rounded-lg bg-muted border border-border text-foreground text-sm focus:border-primary outline-none"
-              >
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
-                <option value="90d">Last 90 days</option>
-                <option value="1y">Last year</option>
-              </select>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleRefresh}
-              >
-                <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
-                Refresh
-              </Button>
-              <Button variant="success" size="sm">
-                <Download size={16} />
-                Export
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard title="MRR" value={`$${DEMO_METRICS.mrr.toLocaleString()}`} trend={12.5} icon={DollarSign} color="#10B981" />
-            <StatCard title="ARR" value={`$${(DEMO_METRICS.arr / 1000).toFixed(1)}K`} trend={15.2} icon={TrendingUp} color="#6366F1" />
-            <StatCard title="ARPU" value={`$${DEMO_METRICS.arpu.toFixed(2)}`} trend={3.8} icon={Users} color="#8B5CF6" />
-            <StatCard title="Churn Rate" value={`${DEMO_METRICS.churnRate}%`} trend={-0.3} icon={Activity} color="#EF4444" />
-          </div>
+        {error && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error.message}</p>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard title="MRR" value={`$${(metrics?.mrr ?? 0).toLocaleString()}`} subtitle="Estimated active subscription revenue" icon={DollarSign} color="#10B981" />
+          <MetricCard title="ARR" value={`$${(metrics?.arr ?? 0).toLocaleString()}`} subtitle="Annualized from current MRR" icon={TrendingUp} color="#6366F1" />
+          <MetricCard title="ARPU" value={`$${(metrics?.arpu ?? 0).toFixed(2)}`} subtitle="MRR per active subscription" icon={Users} color="#8B5CF6" />
+          <MetricCard title="Active subscribers" value={(metrics?.activeSubscribers ?? 0).toLocaleString()} subtitle="Active or trialing records" icon={Activity} color="#F59E0B" />
         </div>
-      </motion.div>
+      </section>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-6 rounded-2xl bg-card border border-border"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-semibold text-foreground">Revenue Breakdown</h3>
-            <PieChart size={20} className="text-violet-400" />
-          </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                  <Crown size={20} className="text-amber-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">Subscription Revenue</p>
-                  <p className="text-xs text-muted-foreground">Pro + Enterprise</p>
-                </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardTitle>Subscription Revenue</CardTitle>
+            <CreditCard size={20} className="text-primary" aria-hidden="true" />
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg bg-muted/50 p-4">
+                <div><p className="font-medium text-foreground">Enterprise</p><p className="text-xs text-muted-foreground">$99 / active subscription / month</p></div>
+                <div className="text-right"><p className="font-semibold text-foreground">{(metrics?.enterpriseUsers ?? 0).toLocaleString()}</p><p className="text-xs text-muted-foreground">${((metrics?.enterpriseUsers ?? 0) * 99).toLocaleString()} MRR</p></div>
               </div>
-              <div className="text-right">
-                <p className="text-lg font-bold text-foreground">${(DEMO_METRICS.mrr - DEMO_METRICS.verificationRevenue - DEMO_METRICS.hospitalRevenue).toLocaleString()}</p>
-                <p className="text-xs text-emerald-400">+12.5%</p>
+              <div className="flex items-center justify-between rounded-lg bg-muted/50 p-4">
+                <div><p className="font-medium text-foreground">Pro</p><p className="text-xs text-muted-foreground">$19 / active subscription / month</p></div>
+                <div className="text-right"><p className="font-semibold text-foreground">{(metrics?.proUsers ?? 0).toLocaleString()}</p><p className="text-xs text-muted-foreground">${((metrics?.proUsers ?? 0) * 19).toLocaleString()} MRR</p></div>
               </div>
+              <div className="flex items-center justify-between rounded-lg bg-muted/50 p-4">
+                <div><p className="font-medium text-foreground">Free accounts</p><p className="text-xs text-muted-foreground">Users without an active subscription record</p></div>
+                <p className="font-semibold text-foreground">{(metrics?.freeUsers ?? 0).toLocaleString()}</p>
+              </div>
+              <p className="text-xs text-muted-foreground">Other plan names have no configured price and are excluded from MRR estimates.</p>
             </div>
+          </CardContent>
+        </Card>
 
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                  <Building size={20} className="text-emerald-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">Hospital Revenue</p>
-                  <p className="text-xs text-muted-foreground">License subscriptions</p>
-                </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardTitle>New Subscription Activity</CardTitle>
+            <BarChart3 size={20} className="text-emerald-500" aria-hidden="true" />
+          </CardHeader>
+          <CardContent>
+            {monthlyRevenue.length ? (
+              <div className="flex h-52 items-end justify-between gap-2" role="img" aria-label="Estimated subscription revenue by month for the last six months">
+                {monthlyRevenue.map((item) => (
+                  <div key={item.month} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                    <span className="text-[10px] text-muted-foreground">${item.subscription.toLocaleString()}</span>
+                    <div className="flex h-36 w-full items-end rounded-t-md bg-muted/40">
+                      <div className="w-full rounded-t-md bg-emerald-500 transition-[height]" style={{ height: `${Math.max(item.subscription ? 4 : 0, item.subscription / maxMonthlyRevenue * 100)}%` }} />
+                    </div>
+                    <span className="text-xs text-muted-foreground">{item.month}</span>
+                  </div>
+                ))}
               </div>
-              <div className="text-right">
-                <p className="text-lg font-bold text-foreground">${DEMO_METRICS.hospitalRevenue.toLocaleString()}</p>
-                <p className="text-xs text-emerald-400">+18.3%</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center">
-                  <Shield size={20} className="text-violet-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">Verification Revenue</p>
-                  <p className="text-xs text-muted-foreground">Credential verification</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-lg font-bold text-foreground">${DEMO_METRICS.verificationRevenue.toLocaleString()}</p>
-                <p className="text-xs text-emerald-400">+8.7%</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="p-6 rounded-2xl bg-card border border-border"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-semibold text-foreground">User Distribution</h3>
-            <Users size={20} className="text-primary" />
-          </div>
-          
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Crown size={18} className="text-amber-400" />
-                  <span className="font-medium text-foreground">Enterprise Users</span>
-                </div>
-                <span className="text-lg font-bold text-amber-400">{DEMO_METRICS.enterpriseUsers}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Revenue: ${(DEMO_METRICS.enterpriseUsers * 99).toLocaleString()}/mo</span>
-                <span className="text-amber-400">${(DEMO_METRICS.enterpriseUsers * 99 * 12).toLocaleString()}/yr</span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-gradient-to-r from-violet-500/10 to-purple-500/10 border border-violet-500/20">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={18} className="text-violet-400" />
-                  <span className="font-medium text-foreground">Pro Users</span>
-                </div>
-                <span className="text-lg font-bold text-violet-400">{DEMO_METRICS.proUsers}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Revenue: ${(DEMO_METRICS.proUsers * 19).toLocaleString()}/mo</span>
-                <span className="text-violet-400">${(DEMO_METRICS.proUsers * 19 * 12).toLocaleString()}/yr</span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-muted/50 border border-border">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Users size={18} className="text-muted-foreground" />
-                  <span className="font-medium text-foreground">Free Users</span>
-                </div>
-                <span className="text-lg font-bold text-muted-foreground">{DEMO_METRICS.freeUsers.toLocaleString()}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground/70">Conversion target: 5%</span>
-                <span className="text-muted-foreground">Potential: ${Math.floor(DEMO_METRICS.freeUsers * 0.05 * 19).toLocaleString()}/mo</span>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+            ) : <p className="py-16 text-center text-sm text-muted-foreground">{isLoading ? 'Loading subscription history…' : 'No subscription history for the last six months.'}</p>}
+            <p className="mt-4 text-xs text-muted-foreground">Revenue estimate uses subscription creation dates and configured plan prices; invoices and payment confirmations are not stored in this schema.</p>
+          </CardContent>
+        </Card>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-        className="p-6 rounded-2xl bg-card border border-border"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-foreground">Monthly Revenue Trend</h3>
-          <BarChart3 size={20} className="text-emerald-400" />
-        </div>
-        
-        <div className="h-64 flex items-end justify-between gap-2">
-          {MONTHLY_REVENUE.map((data, i) => (
-            <div key={i} className="flex-1 flex flex-col items-center gap-2">
-              <div className="w-full flex gap-1 h-52 items-end">
-                <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: `${(data.subscription / 7000) * 100}%` }}
-                  transition={{ duration: 0.8, delay: i * 0.1 }}
-                  className="flex-1 bg-gradient-to-t from-amber-500 to-amber-400 rounded-t-lg opacity-80"
-                />
-                <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: `${(data.verification / 4000) * 100}%` }}
-                  transition={{ duration: 0.8, delay: i * 0.1 + 0.1 }}
-                  className="flex-1 bg-gradient-to-t from-violet-500 to-violet-400 rounded-t-lg opacity-80"
-                />
-                <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: `${(data.hospital / 7000) * 100}%` }}
-                  transition={{ duration: 0.8, delay: i * 0.1 + 0.2 }}
-                  className="flex-1 bg-gradient-to-t from-emerald-500 to-emerald-400 rounded-t-lg"
-                />
-              </div>
-              <span className="text-xs text-muted-foreground">{data.month}</span>
-            </div>
-          ))}
-        </div>
-        
-        <div className="flex items-center justify-center gap-6 mt-4">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-amber-500" />
-            <span className="text-xs text-muted-foreground">Subscriptions</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-violet-500" />
-            <span className="text-xs text-muted-foreground">Verifications</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-emerald-500" />
-            <span className="text-xs text-muted-foreground">Hospitals</span>
-          </div>
-        </div>
-      </motion.div>
-
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Recent Invoices</CardTitle>
-            <Button variant="link" className="text-sm">View All</Button>
-          </div>
-        </CardHeader>
+        <CardHeader><CardTitle>Recently Created Subscriptions</CardTitle></CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {RECENT_INVOICES.map((invoice) => (
-              <div key={invoice.id} className="flex items-center justify-between p-4 rounded-xl bg-muted/50 border border-border/50">
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    invoice.type === 'hospital' ? 'bg-emerald-500/20' :
-                    invoice.type === 'subscription' ? 'bg-amber-500/20' : 'bg-violet-500/20'
-                  }`}>
-                    {invoice.type === 'hospital' ? (
-                      <Building size={18} className="text-emerald-400" />
-                    ) : invoice.type === 'subscription' ? (
-                      <CreditCard size={18} className="text-amber-400" />
-                    ) : (
-                      <Shield size={18} className="text-violet-400" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-medium text-foreground">{invoice.customer}</p>
-                    <p className="text-xs text-muted-foreground">{invoice.email}</p>
-                  </div>
+          {recentSubscriptions.length ? <div className="space-y-3">
+            {recentSubscriptions.map((subscription) => (
+              <div key={subscription.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/40 p-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Crown size={18} className="text-primary" aria-hidden="true" /></span>
+                  <div className="min-w-0"><p className="truncate font-medium text-foreground">{subscription.customer}</p><p className="truncate text-xs text-muted-foreground">{subscription.user.email}</p></div>
                 </div>
-                <div className="text-right">
-                  <p className="font-bold text-foreground">${invoice.amount.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(invoice.date).toLocaleDateString()}</p>
-                </div>
-                <Badge
-                  variant={
-                    invoice.status === 'paid' ? 'success' :
-                    invoice.status === 'pending' ? 'warning' : 'destructive'
-                  }
-                >
-                  {invoice.status}
-                </Badge>
+                <div className="flex items-center gap-3"><span className="text-sm font-medium text-foreground">{subscription.plan}</span><Badge variant="secondary">{subscription.status}</Badge><span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(subscription.createdAt).toLocaleDateString()}</span></div>
               </div>
             ))}
-          </div>
+          </div> : <p className="py-8 text-center text-sm text-muted-foreground">{isLoading ? 'Loading subscriptions…' : 'No subscription records found.'}</p>}
         </CardContent>
       </Card>
 
-      <div className="grid md:grid-cols-3 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="p-5 rounded-xl bg-card border border-border"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <Target size={20} className="text-emerald-400" />
-            <span className="text-sm font-medium text-foreground">Customer LTV</span>
-          </div>
-          <p className="text-3xl font-bold text-foreground">${DEMO_METRICS.ltv}</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">Average lifetime value</p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="p-5 rounded-xl bg-card border border-border"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <Clock size={20} className="text-amber-400" />
-            <span className="text-sm font-medium text-foreground">Net Revenue Retention</span>
-          </div>
-          <p className="text-3xl font-bold text-emerald-400">108%</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">Expansion + contraction</p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="p-5 rounded-xl bg-card border border-border"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <CheckCircle2 size={20} className="text-violet-400" />
-            <span className="text-sm font-medium text-foreground">Paying Customers</span>
-          </div>
-          <p className="text-3xl font-bold text-foreground">{DEMO_METRICS.activeSubscribers}</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">Active subscriptions</p>
-        </motion.div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <MetricCard title="Customer lifetime value" value="—" subtitle="Requires historical payment data" icon={TrendingUp} color="#10B981" />
+        <MetricCard title="Churn / retention" value="—" subtitle="Requires subscription history and cancellations" icon={Activity} color="#F59E0B" />
+        <MetricCard title="Paying customers" value={(metrics?.activeSubscribers ?? 0).toLocaleString()} subtitle="Active subscription records" icon={Users} color="#8B5CF6" />
       </div>
     </div>
   );
