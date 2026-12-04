@@ -34,13 +34,11 @@ import { Badge } from '@/components/ui';
 
 const quickActions = [
   { href: '/study-tutor', label: 'AI Study Tutor', icon: Sparkles, color: 'bg-violet-500' },
-  { href: '/exams', label: 'NCLEX Prep', icon: GraduationCap, color: 'bg-emerald-500' },
-  { href: '/jobs', label: 'Find Jobs', icon: Briefcase, color: 'bg-blue-500' },
-  { href: '/migration', label: 'Migration', icon: Globe, color: 'bg-cyan-500' },
-  { href: '/community', label: 'Community', icon: Users, color: 'bg-purple-500' },
-  { href: '/mental-health', label: 'Wellness', icon: Activity, color: 'bg-pink-500' },
-  { href: '/logbook', label: 'Clinical Logbook', icon: BookOpen, color: 'bg-orange-500' },
-  { href: '/settings', label: 'Settings', icon: Shield, color: 'bg-slate-500' },
+  { href: '/exams', label: 'NCLEX / Exam Prep', icon: GraduationCap, color: 'bg-emerald-500' },
+  { href: '/migration', label: 'Migration Pathways', icon: Globe, color: 'bg-cyan-500' },
+  { href: '/logbook', label: 'Clinical Logbook', icon: BookOpen, color: 'bg-blue-500' },
+  { href: '/jobs', label: 'Find Jobs / Marketplace', icon: Briefcase, color: 'bg-blue-500' },
+  { href: '/community', label: 'Community & AMAs', icon: Users, color: 'bg-purple-500' },
 ];
 
 const weeklyActivity = [
@@ -224,45 +222,61 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        {/* Migration Readiness Card - clickable */}
         <StatCard
-          label="Migration Score"
-          value="62%"
-          sublabel="of pathway complete"
-          trend="+5% this month"
+          label="Migration Readiness"
+          value={user?.migrationReadiness || '62%'}
+          sublabel={user?.migrationDetails || 'Overall progress'}
+          trend={user?.migrationTrend || '+5% this month – driven by consistent study'}
           icon={Globe}
-          progress={62}
+          progress={user?.migrationProgress || 62}
           trendColor="green"
+          onClick={() => user?.profile?.targetCountry ? window.location.href = '/migration' : null}
         />
 
+        {/* Exam Readiness Card */}
         <StatCard
           label="Exam Readiness"
-          value="78%"
-          sublabel="NCLEX-RN preparedness"
-          trend="+12% this month"
+          value={user?.examReadiness || '78%'}
+          sublabel={user?.nextExam ? `Next: ${user.nextExam}` : 'NCLEX-RN preparedness'}
+          trend={user?.examTrend || '+12% this month – AI-driven weak area targeting'}
           icon={Target}
-          progress={78}
+          progress={user?.examProgress || 78}
           trendColor="green"
         />
 
+        {/* Clinical Hours Card - country-specific target */}
         <StatCard
           label="Clinical Hours"
-          value={user?.profile?.yearsOfExperience ? `${user.profile.yearsOfExperience * 200}` : '45'}
-          sublabel="of 100 required"
-          trend="Logging consistently"
+          value={`${user?.profile?.clinicalHours || 45} of ${user?.profile?.clinicalTarget || 100} required`}
+          sublabel={user?.profile?.clinicalTarget ? `Target for ${user.profile.targetCountry || 'USA'}` : 'of 100 required'}
+          trend={user?.clinicalTrend || 'Logging consistently'}
           icon={Clock}
-          progress={user?.profile?.yearsOfExperience ? Math.min(user.profile.yearsOfExperience * 2, 100) : 45}
+          progress={user?.clinicalHoursProgress || Math.min((user?.profile?.clinicalHours || 45) / (user?.profile?.clinicalTarget || 100) * 100, 100)}
           trendColor="green"
         />
 
+        {/* Streak Card - gamification */}
         <StatCard
           label="Streak"
           value={`${user?.streak || 0} days`}
-          sublabel="Keep it going!"
-          trend={user?.streak ? 'Active streak' : 'Start today'}
+          sublabel={user?.streak ? 'Keep it up!' : 'Start today'}
+          trend={user?.streak ? 'Active streak – driven by Motivation Agent' : 'Start your journey'}
           icon={Flame}
           progress={Math.min((user?.streak || 0) / 30 * 100, 100)}
           trendColor={user?.streak ? 'green' : 'gray'}
+        />
+
+        {/* Pathway Progress Card (optional 5th card on desktop) */}
+        <StatCard
+          label="Pathway Progress"
+          value={`${user?.pathwayProgress || '85%'} complete`}
+          sublabel={user?.pathwayDetails || 'NCLEX → Migration → Licensure'}
+          trend={user?.pathwayTrend || '+3% this month – progressing through stages'}
+          icon={TrendingUp}
+          progress={user?.pathwayProgress || 85}
+          trendColor="green"
         />
       </div>
 
